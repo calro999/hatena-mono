@@ -915,3 +915,5 @@ naocyame:10038479
 yahoo_aimeeshop_dj-121
 lassic:10011188
 yahoo_tutuyo_ejclipgo
+odekake:10002114
+yahoo_alexpc_s2263
