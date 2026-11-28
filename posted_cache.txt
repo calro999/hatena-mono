@@ -911,3 +911,5 @@ soppy:10000423
 yahoo_switchbot_w2612250
 kyoku1:10000305
 yahoo_wayoushoji999_g34
+naocyame:10038479
+yahoo_aimeeshop_dj-121
