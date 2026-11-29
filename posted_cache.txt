@@ -933,3 +933,5 @@ zekei:10000643
 yahoo_shokz_s611
 fukuroyuri:10000145
 yahoo_tk-retail2-fb_fb424bkbk-frcjk
+sozo-1:10003456
+yahoo_ishino7_s-mh0204-13a
