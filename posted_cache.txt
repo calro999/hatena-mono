@@ -931,3 +931,5 @@ otskr:10000128
 yahoo_tsukumo-y2_4382349016
 zekei:10000643
 yahoo_shokz_s611
+fukuroyuri:10000145
+yahoo_tk-retail2-fb_fb424bkbk-frcjk
