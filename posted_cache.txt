@@ -927,3 +927,5 @@ thrsparkle:10068983
 yahoo_best-denki_1595766012
 hiroshop:10002928
 yahoo_yamada-denki_7925685015
+otskr:10000128
+yahoo_tsukumo-y2_4382349016
