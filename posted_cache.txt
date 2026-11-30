@@ -937,3 +937,5 @@ sozo-1:10003456
 yahoo_ishino7_s-mh0204-13a
 meisei:10002627
 yahoo_huaweistore_55028856
+rockon1:10319831
+yahoo_meipy-store_a01
