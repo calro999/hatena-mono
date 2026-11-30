@@ -939,3 +939,5 @@ meisei:10002627
 yahoo_huaweistore_55028856
 rockon1:10319831
 yahoo_meipy-store_a01
+namions:10123881
+yahoo_accessone_hpprobook450g8-i511
