@@ -957,3 +957,5 @@ enetroom:10182531
 yahoo_belando_td-qm022
 cifecom-shop:10001981
 yahoo_colorfullife_gvd121bvv
+asmodeus:10000253
+yahoo_kousyoustore_cdb00p60
