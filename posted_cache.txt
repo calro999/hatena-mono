@@ -941,3 +941,5 @@ rockon1:10319831
 yahoo_meipy-store_a01
 namions:10123881
 yahoo_accessone_hpprobook450g8-i511
+sunivision:10000323
+yahoo_nanaple-ya_hdl-3625
