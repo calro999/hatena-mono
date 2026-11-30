@@ -949,3 +949,5 @@ asukapainting:10000028
 yahoo_esupply_ts1tesd410c
 ninkusit:10000006
 yahoo_nanaple_hdl-3625
+cyxus:10000407
+yahoo_meiseishop_1402
