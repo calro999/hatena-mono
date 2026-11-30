@@ -955,3 +955,5 @@ classort:10000719
 yahoo_case-by-case1_6000
 enetroom:10182531
 yahoo_belando_td-qm022
+cifecom-shop:10001981
+yahoo_colorfullife_gvd121bvv
