@@ -975,3 +975,5 @@ cumainte:10000408
 yahoo_shokz_s803
 felicitastore:10169628
 yahoo_weimall_nbh009
+eclink:10000581
+yahoo_gintoshop_life-bk
