@@ -969,3 +969,5 @@ inskk:10000714
 yahoo_logitec_lmd-spch025uac
 matsucame:10034481
 yahoo_ankerdirect_b2557
+elegoods:10000061
+yahoo_cot-y-store_20220320-ssd-1tb-s
