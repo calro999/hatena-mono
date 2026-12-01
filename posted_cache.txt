@@ -959,3 +959,5 @@ cifecom-shop:10001981
 yahoo_colorfullife_gvd121bvv
 asmodeus:10000253
 yahoo_kousyoustore_cdb00p60
+lworld:10000035
+yahoo_hanwha_hg-asl008
