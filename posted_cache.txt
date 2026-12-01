@@ -971,3 +971,5 @@ matsucame:10034481
 yahoo_ankerdirect_b2557
 elegoods:10000061
 yahoo_cot-y-store_20220320-ssd-1tb-s
+cumainte:10000408
+yahoo_shokz_s803
