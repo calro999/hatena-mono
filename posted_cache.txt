@@ -963,3 +963,5 @@ lworld:10000035
 yahoo_hanwha_hg-asl008
 kusuguru-store:10001117
 yahoo_sanwadirect_400-hubcp53bk
+marisannnoshop:10245265
+yahoo_caucau-store_webcamera
