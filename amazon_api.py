@@ -152,13 +152,13 @@ class AmazonPAAPI:
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
         if not token:
             return None
-        url = "https://models.inference.ai.azure.com/chat/completions"
+        url = "https://models.github.ai/inference/chat/completions"
         headers = {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json"
         }
         payload = {
-            "model": "gpt-4o-mini",
+            "model": "openai/gpt-4o-mini",
             "messages": [
                 {"role": "system", "content": "You are a helpful JSON generator. Output only valid JSON arrays. Do not talk."},
                 {"role": "user", "content": prompt}
