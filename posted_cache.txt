@@ -973,3 +973,5 @@ elegoods:10000061
 yahoo_cot-y-store_20220320-ssd-1tb-s
 cumainte:10000408
 yahoo_shokz_s803
+felicitastore:10169628
+yahoo_weimall_nbh009
