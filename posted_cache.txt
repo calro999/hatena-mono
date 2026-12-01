@@ -961,3 +961,5 @@ asmodeus:10000253
 yahoo_kousyoustore_cdb00p60
 lworld:10000035
 yahoo_hanwha_hg-asl008
+kusuguru-store:10001117
+yahoo_sanwadirect_400-hubcp53bk
