@@ -977,3 +977,5 @@ felicitastore:10169628
 yahoo_weimall_nbh009
 eclink:10000581
 yahoo_gintoshop_life-bk
+u-denki:10034107
+yahoo_lifeis-y_esdbc50
