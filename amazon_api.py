@@ -114,6 +114,10 @@ class AmazonPAAPI:
         if not api_key:
             return None
         models = [
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
+            "gemini-4-carbon",
+            "gemini-4-argon",
             "gemini-2.5-flash",
             "gemini-2.0-flash",
             "gemini-2.5-flash-lite",
