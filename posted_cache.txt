@@ -979,3 +979,5 @@ eclink:10000581
 yahoo_gintoshop_life-bk
 u-denki:10034107
 yahoo_lifeis-y_esdbc50
+makanashop:10003621
+yahoo_belando_cdb-va01
