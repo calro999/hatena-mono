@@ -985,3 +985,5 @@ gekiyasu-ink:10031339
 yahoo_sanwadirect_400-hubcpc54bk
 roiciel:10000049
 yahoo_ipharmajapan_cdb886ip
+fastonline:10001074
+yahoo_libertyr-shop_jh25
