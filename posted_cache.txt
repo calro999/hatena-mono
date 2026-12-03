@@ -1005,3 +1005,5 @@ trg-shop:10237682
 yahoo_worldlinkshop_s-d66
 kklab:10000277
 yahoo_yamada-denki_1594419018
+nekosansyouten:10024527
+yahoo_don2_jxh003j
