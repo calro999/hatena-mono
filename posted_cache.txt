@@ -1029,3 +1029,5 @@ switchbot:10000318
 yahoo_nakaopro_na-bs-10
 kaorilove:10003173
 yahoo_garlandstore_benri-037
+e-kurashi:10001337
+yahoo_irisplaza_h561862
