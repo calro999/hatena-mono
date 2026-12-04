@@ -1019,3 +1019,5 @@ newlink:10000042
 yahoo_solitary0205_lz-wc1
 colorsstorenigoten:10235873
 yahoo_meiseishop_592a1
+nashop23:10000335
+yahoo_ec-kitcut_517037
