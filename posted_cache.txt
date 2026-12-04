@@ -1027,3 +1027,5 @@ makuserushoji:10004043
 yahoo_yamada-denki_4382349016
 switchbot:10000318
 yahoo_nakaopro_na-bs-10
+kaorilove:10003173
+yahoo_garlandstore_benri-037
