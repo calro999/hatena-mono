@@ -1021,3 +1021,5 @@ colorsstorenigoten:10235873
 yahoo_meiseishop_592a1
 nashop23:10000335
 yahoo_ec-kitcut_517037
+tokido:10000937
+yahoo_y-kojima_4988481903408
