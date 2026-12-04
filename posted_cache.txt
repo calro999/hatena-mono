@@ -1025,3 +1025,5 @@ tokido:10000937
 yahoo_y-kojima_4988481903408
 makuserushoji:10004043
 yahoo_yamada-denki_4382349016
+switchbot:10000318
+yahoo_nakaopro_na-bs-10
