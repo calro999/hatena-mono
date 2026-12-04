@@ -130,6 +130,22 @@ GADGET_CATEGORIES = [
     "スマートウォッチ 防水 歩数計"
 ]
 
+# 期間限定の厳選モード用：冬の季節家電
+SEASONAL_APPLIANCES = [
+    "セラミックヒーター 人感センサー 足元",
+    "電気毛布 洗える 敷毛布",
+    "加湿器 ハイブリッド 大容量",
+    "空気清浄機 加湿 花粉",
+    "布団乾燥機 ダニ ダブル",
+    "電気ストーブ カーボンヒーター",
+    "石油ファンヒーター コンクリート 木造",
+    "ホットカーペット 電気カーペット 2畳",
+    "衣類乾燥機 除湿機 部屋干し",
+    "ホットプレート 焼肉 たこ焼き",
+    "電気圧力鍋 煮込み",
+    "ドライヤー 速乾 大風量",
+]
+
 class RakutenAPI:
     def __init__(self, app_id: str = "", access_key: str = "", affiliate_id: str = ""):
         self.app_id = app_id or os.environ.get("RAKUTEN_APP_ID", "")
@@ -141,7 +157,7 @@ class RakutenAPI:
         """60種以上のガジェットカテゴリから均等・ランダムに選定"""
         return random.choice(GADGET_CATEGORIES)
 
-    def search_items(self, keyword: str, hits: int = 30) -> List[Dict[str, Any]]:
+    def search_items(self, keyword: str, hits: int = 30, curated: bool = False) -> List[Dict[str, Any]]:
         """楽天商品検索APIから最新・人気アイテムを取得"""
         if not self.app_id or self.app_id.startswith("DUMMY"):
             print("Rakuten App ID not set. Using local mock items for testing.")
@@ -151,12 +167,12 @@ class RakutenAPI:
         base_url = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260401"
         
         # 複数ジャンル（家電・AV・カメラ: 211740, PC・周辺機器: 100026, 家電: 562637）
-        genre_id = random.choice(["562637", "100026", "211740", ""])
+        genre_id = "562637" if curated else random.choice(["562637", "100026", "211740", ""])
         
         params = {
             "applicationId": self.app_id,
             "keyword": keyword,
-            "sort": random.choice(["standard", "-reviewCount", "-reviewAverage"]),
+            "sort": "-reviewCount" if curated else random.choice(["standard", "-reviewCount", "-reviewAverage"]),
             "hits": hits,
             "format": "json"
         }
@@ -227,6 +243,10 @@ class RakutenAPI:
                         "url": affiliate_url,
                         "features": features,
                         "caption": item_caption[:300],
+                        "point_rate": item_data.get("pointRate", 1) or 1,
+                        "review_avg": float(item_data.get("reviewAverage", 0) or 0),
+                        "review_count": int(item_data.get("reviewCount", 0) or 0),
+                        "discount_rate": 0.0,
                         "category": self._detect_category(clean_name + " " + item_caption)
                     })
                 return items

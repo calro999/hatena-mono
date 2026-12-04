@@ -87,12 +87,26 @@ class YahooShoppingAPI:
         "WEBカメラ フルHD マイク内蔵"
     ]
 
+    # 期間限定の厳選モード用：冬の季節家電
+    SEASONAL_KEYWORDS = [
+        "セラミックヒーター 人感センサー",
+        "電気毛布 洗える",
+        "加湿器 ハイブリッド 大容量",
+        "空気清浄機 加湿 花粉",
+        "布団乾燥機 ダニ",
+        "カーボンヒーター 電気ストーブ",
+        "ホットカーペット 電気カーペット",
+        "衣類乾燥機 除湿機 部屋干し",
+        "ホットプレート 焼肉 たこ焼き",
+        "電気圧力鍋 煮込み",
+    ]
+
     def __init__(self, client_id: str = "", affiliate_id: str = ""):
         self.client_id = client_id or os.environ.get("YAHOO_CLIENT_ID", "")
         self.affiliate_id = affiliate_id or os.environ.get("YAHOO_AFFILIATE_ID", "")
 
-    def generate_random_keyword(self) -> str:
-        return random.choice(self.GADGET_KEYWORDS)
+    def generate_random_keyword(self, curated: bool = False) -> str:
+        return random.choice(self.SEASONAL_KEYWORDS if curated else self.GADGET_KEYWORDS)
 
     def search_items(self, query: str = "", hits: int = 30, sort: str = "-score") -> List[Dict[str, Any]]:
         """Yahoo!ショッピングAPI v3で商品検索を実行"""
@@ -146,7 +160,19 @@ class YahooShoppingAPI:
                     item_url = raw.get("url", "")
                     item_code = raw.get("code") or raw.get("id") or item_url
 
+                    label = raw.get("priceLabel") or {}
+                    base = label.get("fixedPrice") or label.get("defaultPrice") or 0
+                    now = label.get("discountedPrice") or price_val or 0
+                    discount = (1 - now / base) if (base and now and base > now) else 0.0
+                    pt = raw.get("point") or {}
+                    pt_amount = (pt.get("amount") or 0)
+                    point_rate = (pt_amount / now * 100) if now else 0.0
+                    rev = raw.get("review") or {}
                     items.append({
+                        "discount_rate": discount * 100,
+                        "point_rate": point_rate,
+                        "review_avg": float(rev.get("rate", 0) or 0),
+                        "review_count": int(rev.get("count", 0) or 0),
                         "title": title,
                         "clean_title": clean_title,
                         "price": price_str,

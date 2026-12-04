@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from external_links import find_best_external_link, generate_external_link_html
 import os
 if os.path.exists(".env"):
@@ -10,7 +11,7 @@ import sys
 import time
 import random
 from typing import Set, Dict, Any, Optional
-from rakuten_api import RakutenAPI
+from rakuten_api import SEASONAL_APPLIANCES,  RakutenAPI
 from yahoo_api import YahooShoppingAPI
 from toggle_mode import get_next_platform, save_current_platform
 from article_generator import ArticleGenerator
@@ -67,6 +68,26 @@ def save_posted_cache(item_code: str):
     with open(CACHE_FILE, "a", encoding="utf-8") as f:
         f.write(f"{item_code}\n")
 
+# ===== 期間限定モード（2026-12-13 23:59 JSTまで）=====
+# 投稿頻度を半分にし、季節家電を割引率・ポイント還元率で超厳選する。期間後は自動で通常運用に戻る。
+CURATED_UNTIL = datetime(2026, 12, 13, 23, 59, 59, tzinfo=timezone(timedelta(hours=9)))
+
+def is_curated_period() -> bool:
+    return datetime.now(timezone(timedelta(hours=9))) <= CURATED_UNTIL
+
+def curated_score(item: Dict[str, Any], platform: str) -> float:
+    """超厳選の合格判定。不合格なら -1、合格なら割引率+ポイント還元率ベースのスコア"""
+    if item.get("review_count", 0) < 20 or item.get("review_avg", 0) < 4.0:
+        return -1
+    disc = item.get("discount_rate", 0.0)
+    pt = item.get("point_rate", 0.0)
+    if platform == "yahoo":
+        ok = disc >= 15 or pt >= 10
+    else:
+        ok = pt >= 3
+        pt = pt * 2  # 楽天は倍率（1倍=1%）なので還元率換算を近づける
+    return (disc + pt) if ok else -1
+
 def post_single_article(
     post_index: int,
     total_posts: int,
@@ -91,18 +112,23 @@ def post_single_article(
     recent_titles_str = " ".join(recent_titles).lower()
 
     # 2. Fetch Item from Selected Platform
+    curated = is_curated_period()
     target_item = None
     max_retries = 10
 
     if platform == "yahoo" and yahoo_client:
         print("--- Fetching items from Yahoo! Shopping API ---")
         for attempt in range(max_retries):
-            current_keyword = search_keywords if (search_keywords and attempt == 0) else yahoo_client.generate_random_keyword()
+            current_keyword = search_keywords if (search_keywords and attempt == 0) else yahoo_client.generate_random_keyword(curated=curated)
             print(f"--- Attempt {attempt + 1}/{max_retries} (Yahoo Keyword: '{current_keyword}') ---")
             items = yahoo_client.search_items(query=current_keyword, hits=30)
             if not items:
                 continue
-            random.shuffle(items)
+            if curated:
+                items = [i for i in items if curated_score(i, platform) >= 0]
+                items.sort(key=lambda i: curated_score(i, platform), reverse=True)
+            else:
+                random.shuffle(items)
             for item in items:
                 item_code = item.get("itemCode", "")
                 clean_name = item.get("clean_title", "").lower()
@@ -120,12 +146,16 @@ def post_single_article(
             platform = "rakuten"
         print("--- Fetching items from Rakuten API ---")
         for attempt in range(max_retries):
-            current_keyword = search_keywords if (search_keywords and attempt == 0) else rakuten_client.generate_random_keyword()
+            current_keyword = search_keywords if (search_keywords and attempt == 0) else (random.choice(SEASONAL_APPLIANCES) if curated else rakuten_client.generate_random_keyword())
             print(f"--- Attempt {attempt + 1}/{max_retries} (Rakuten Keyword: '{current_keyword}') ---")
-            items = rakuten_client.search_items(keyword=current_keyword, hits=30)
+            items = rakuten_client.search_items(keyword=current_keyword, hits=30, curated=curated)
             if not items:
                 continue
-            random.shuffle(items)
+            if curated:
+                items = [i for i in items if curated_score(i, platform) >= 0]
+                items.sort(key=lambda i: curated_score(i, platform), reverse=True)
+            else:
+                random.shuffle(items)
             for item in items:
                 item_code = item.get("itemCode", "")
                 clean_name = item.get("clean_title", "").lower()
@@ -286,6 +316,12 @@ def main():
     search_keywords = os.environ.get("SEARCH_KEYWORDS", "").strip()
     forced_platform = os.environ.get("POST_PLATFORM", "").strip().lower()
 
+    # 期間限定：30分間隔cronのうち毎時35分前後の実行をスキップして頻度を半分にする
+    if is_curated_period() and os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        if datetime.now(timezone.utc).minute >= 20:
+            print("[Curated period] 頻度半減のためこの回はスキップします。")
+            return
+
     # Load posted cache
     posted_cache = load_posted_cache()
     print(f"Loaded {len(posted_cache)} items from {CACHE_FILE}.")
@@ -341,6 +377,9 @@ def main():
 
     print(f"\n=== Auto Post Process Completed: {successful_posts}/{posts_per_run} posts published successfully ===")
     if successful_posts == 0:
+        if is_curated_period():
+            print("[Curated period] 基準を満たす商品がなかったため投稿なし（正常終了）")
+            return
         sys.exit(1)
 
 if __name__ == "__main__":
