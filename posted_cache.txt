@@ -1033,3 +1033,5 @@ e-kurashi:10001337
 yahoo_irisplaza_h561862
 roomy:10015648
 yahoo_belando_nfj-2000a
+plywood:10011212
+yahoo_hirakusanya_mt
