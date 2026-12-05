@@ -1041,3 +1041,5 @@ plywood:10018034
 yahoo_furumiyashop_s-nsb-60a-wh
 plywoodcamp:10009524
 yahoo_tenton-store_carbonheater01
+ya-man:10002466
+yahoo_ec-offshore_s-fy-hw-09
