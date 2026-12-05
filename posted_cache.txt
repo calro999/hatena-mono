@@ -1039,3 +1039,5 @@ roomy:10016341
 yahoo_syuseisya_b19mt-1
 plywood:10018034
 yahoo_furumiyashop_s-nsb-60a-wh
+plywoodcamp:10009524
+yahoo_tenton-store_carbonheater01
