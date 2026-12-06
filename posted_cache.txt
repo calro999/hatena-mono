@@ -1067,3 +1067,5 @@ importshopaqua:10012459
 yahoo_belando_hgj-nb06
 plywoodzakka:10045727
 yahoo_kukuya_nfj-2000a
+donumshop:10000001
+yahoo_tutuyo_nfjptche
