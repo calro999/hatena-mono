@@ -1053,3 +1053,5 @@ plywoodfurniture:10016157
 yahoo_tutuyo_hgjm1180
 cado-shop:10000066
 yahoo_kousyoustore_jrtcozx
+e-kurashi:10016734
+yahoo_tiger-online_crc-a300t
