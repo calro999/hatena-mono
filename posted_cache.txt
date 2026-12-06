@@ -1065,3 +1065,5 @@ townland:10007298
 yahoo_tutuyo_jsqaqum1ba
 importshopaqua:10012459
 yahoo_belando_hgj-nb06
+plywoodzakka:10045727
+yahoo_kukuya_nfj-2000a
