@@ -1081,3 +1081,5 @@ e-kurashi:10041292
 yahoo_tradevoxj_yycs2d
 townland:10000034
 yahoo_dukkore_rgnfj100
+e-kurashi:10001322
+yahoo_aranet_bgy02-1
