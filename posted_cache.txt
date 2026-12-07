@@ -1079,3 +1079,5 @@ bruno-official:10000287
 yahoo_otokukan_bx66
 e-kurashi:10041292
 yahoo_tradevoxj_yycs2d
+townland:10000034
+yahoo_dukkore_rgnfj100
