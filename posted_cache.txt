@@ -1083,3 +1083,5 @@ townland:10000034
 yahoo_dukkore_rgnfj100
 e-kurashi:10001322
 yahoo_aranet_bgy02-1
+delishop:10000271
+yahoo_mikirona_s-fy-hw
