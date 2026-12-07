@@ -1071,3 +1071,5 @@ donumshop:10000001
 yahoo_tutuyo_nfjptche
 coconial:10005056
 yahoo_tradevoxj_xs-01
+townland:10000033
+yahoo_senseshopping_ksh01
