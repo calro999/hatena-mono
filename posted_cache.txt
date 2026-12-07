@@ -1085,3 +1085,5 @@ e-kurashi:10001322
 yahoo_aranet_bgy02-1
 delishop:10000271
 yahoo_mikirona_s-fy-hw
+u-denki:10028970
+yahoo_senseshopping_hp9008y
