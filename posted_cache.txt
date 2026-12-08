@@ -1101,3 +1101,5 @@ roomy:10015825
 yahoo_satoupc_23570
 importshopaqua:10011259
 yahoo_irisplaza_h286230
+e-kurashi:10002585
+yahoo_senseshopping_sck67
