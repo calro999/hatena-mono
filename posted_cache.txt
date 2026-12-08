@@ -1093,3 +1093,5 @@ blueair:10000204
 yahoo_signkingdom_xr-d330
 e-kurashi:10016206
 yahoo_mpowjapanshop_gfeb013000
+importshopaqua:10003204
+yahoo_raycop_rfk-100jpwh
