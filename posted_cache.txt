@@ -1089,3 +1089,5 @@ u-denki:10028970
 yahoo_senseshopping_hp9008y
 importshopaqua:10006578
 yahoo_chikou_hdcx-110v-wh
+blueair:10000204
+yahoo_signkingdom_xr-d330
