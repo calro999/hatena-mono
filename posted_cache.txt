@@ -1099,3 +1099,5 @@ blueair:10000206
 yahoo_kloudic-shop_yo0230909qn2271kloudic
 roomy:10015825
 yahoo_satoupc_23570
+importshopaqua:10011259
+yahoo_irisplaza_h286230
