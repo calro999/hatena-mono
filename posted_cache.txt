@@ -1095,3 +1095,5 @@ e-kurashi:10016206
 yahoo_mpowjapanshop_gfeb013000
 importshopaqua:10003204
 yahoo_raycop_rfk-100jpwh
+blueair:10000206
+yahoo_kloudic-shop_yo0230909qn2271kloudic
