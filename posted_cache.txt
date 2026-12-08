@@ -1097,3 +1097,5 @@ importshopaqua:10003204
 yahoo_raycop_rfk-100jpwh
 blueair:10000206
 yahoo_kloudic-shop_yo0230909qn2271kloudic
+roomy:10015825
+yahoo_satoupc_23570
