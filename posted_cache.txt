@@ -1106,3 +1106,5 @@ yahoo_senseshopping_sck67
 e-kurashi:10003715
 yahoo_yumenomori_b1lp2209b-3
 e-kurashi:10012957
+yahoo_senseshopping_hx-05
+e-kurashi:10019890
