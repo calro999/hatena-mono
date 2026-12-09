@@ -1111,3 +1111,5 @@ e-kurashi:10019890
 yahoo_tenton-store_humidifier01
 baselab:10000361
 yahoo_worldlinkshop_s-fy-hw-06
+e-kurashi:10002586
+yahoo_weimall_nbc004-a
