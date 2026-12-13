@@ -19,8 +19,12 @@ class ArticleGenerator:
         "買ってよかった", "使い倒して", "1ヶ月使い倒", "沼にハマる",
     ]
 
+    PLACEHOLDER_PATTERNS = [
+        "example.com", "b0test", "dummy", "ダミー", "テスト商品", "○○", "◯◯", "△△", "□□"
+    ]
+
     def check_required_item_data(self, item: Dict[str, Any]) -> tuple:
-        """商品名・ブランド/型番・価格・主要スペックが揃っているか確認する。"""
+        """商品名・ブランド/型番・価格・主要スペック・カテゴリ別核心情報が揃っているか確認する。"""
         title = (item.get("title") or "").strip()
         brand = (item.get("brand") or "").strip()
         model = (item.get("model") or "").strip()
@@ -30,13 +34,26 @@ class ArticleGenerator:
         if not title:
             return False, "商品名が取得できていません"
         if not brand and not model:
-            # タイトル先頭等にブランド名が含まれるか簡易チェック
             if len(title.split()) < 2:
                 return False, "ブランド名・型番が取得できていません"
         if not price or price in ("価格未定", "確認中", "N/A"):
             return False, "価格情報が取得できていません"
         if not features or len(features) < 1:
             return False, "主要スペック（特徴）が取得できていません"
+
+        # 互換性など核心情報の有無チェック（無ければ逃げ文で埋めずスキップ）
+        cat_type = self.detect_category_type(item)
+        feat_text = " ".join(features).lower()
+        if cat_type == "charging_cable":
+            if not any(k in feat_text for k in ["usb", "lightning", "コネクタ", "端子"]):
+                return False, "充電ケーブルの核心情報（対応コネクタ）が取得できていません"
+            if not any(k in feat_text for k in ["w", "出力"]):
+                return False, "充電ケーブルの核心情報（出力W）が取得できていません"
+        elif cat_type == "smart_tag":
+            if not any(k in feat_text for k in ["ios", "android", "os", "探す"]):
+                return False, "スマートタグの核心情報（対応OS）が取得できていません"
+            if not any(k in feat_text for k in ["電池", "cr2032", "バッテリー", "充電"]):
+                return False, "スマートタグの核心情報（電池仕様）が取得できていません"
         return True, "OK"
 
     def detect_category_type(self, item: Dict[str, Any]) -> str:
@@ -277,8 +294,18 @@ class ArticleGenerator:
         for qa in data.get("faqs", []):
             parts.append(f'<h3>Q. {qa.get("q", "")}</h3>\n<p>A. {qa.get("a", "")}</p>\n')
 
-        # 実在する関連記事URLがある場合のみ内部リンクを挿入（href="#" は絶対に作らない）
-        valid_entries = [e for e in (recent_entries or []) if e.get("url", "").startswith("http") and e.get("title")]
+        # 実在する関連記事URLがある場合のみ内部リンクを挿入（404や疎通不可は除外、href="#" は絶対に作らない）
+        valid_entries = []
+        for e in (recent_entries or []):
+            e_url = e.get("url", "")
+            if not e_url.startswith("http") or not e.get("title"):
+                continue
+            try:
+                resp = requests.head(e_url, timeout=5, allow_redirects=True)
+                if resp.status_code == 200:
+                    valid_entries.append(e)
+            except Exception:
+                continue
         if valid_entries:
             parts.append('<h2>あわせて読みたい関連記事</h2>\n<ul>\n')
             for e in valid_entries[:2]:
@@ -356,6 +383,29 @@ class ArticleGenerator:
         # 8. カテゴリ・タグがある
         if not categories:
             errors.append("カテゴリ・タグが設定されていません")
+
+        # 9. プレースホルダ検出（example.com, TEST, ダミーID, ○○ 等）
+        combined_lower = (title + " " + html_content).lower()
+        for ph in self.PLACEHOLDER_PATTERNS:
+            if ph.lower() in combined_lower:
+                errors.append(f"プレースホルダが残っています: {ph}")
+
+        # 10. 型番と商品仕様の照合チェック
+        if model and model.lower() not in html_content.lower():
+            errors.append(f"型番({model})が本文の仕様に反映されていません")
+        features = item.get("features") or []
+        if features:
+            # 取得データの主要キーワードが本文に1つも含まれない場合は不一致とみなす
+            matched_feat = any(
+                any(tok in html_content for tok in re.findall(r'[A-Za-z0-9\.\-]+|[一-龥ぁ-んァ-ン]{2,}', f)[:3])
+                for f in features
+            )
+            if not matched_feat:
+                errors.append("取得した商品仕様と記事内容が一致していません")
+
+        # 11. 核心情報の逃げ文チェック（「商品ページで確認」「記載なし」等が残っていれば停止）
+        if "商品ページで確認" in html_content or "記載なし" in html_content:
+            errors.append("核心情報に逃げ文（「商品ページで確認」「記載なし」）が含まれています")
 
         return len(errors) == 0, errors
 
