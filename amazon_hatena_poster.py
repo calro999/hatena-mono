@@ -90,19 +90,14 @@ def main():
     article_gen = ArticleGenerator()
     article_gen.load_model()
 
-    target_item = None
+    # 複数候補からバリデーションを通過する1件を探す
+    valid_candidates = []
     skipped_items = []
     for item in items:
         clean_name = item.get("clean_title", "").lower()
         asin = item.get("asin", "").lower()
 
-        is_duplicate = False
-        if clean_name and clean_name in recent_titles_str:
-            is_duplicate = True
-        if asin and asin in recent_titles_str:
-            is_duplicate = True
-
-        if is_duplicate:
+        if (clean_name and clean_name in recent_titles_str) or (asin and asin in recent_titles_str):
             skipped_items.append((item.get("title", ""), "直近で投稿済み"))
             continue
 
@@ -111,69 +106,70 @@ def main():
             skipped_items.append((item.get("title", ""), reason))
             continue
 
-        target_item = item
-        break
+        valid_candidates.append(item)
 
-    print(f"Skipped {len(skipped_items)} items: {skipped_items}")
-    if not target_item:
+    print(f"Skipped {len(skipped_items)} items at pre-check: {skipped_items}")
+    if not valid_candidates:
         print("Error: No valid item with complete required data found. Exiting without posting.")
         sys.exit(0)
 
-    print(f"Selected item: {target_item['title']} ({target_item['price']})")
-
-    # 3. Generate Eyecatch Image
-    print("Initializing Image Generator...")
-    img_gen = ImageGenerator()
-
-    eyecatch_path = "eyecatch.png"
-    img_gen.generate_eyecatch(
-        prompt=target_item['title'],
-        output_path=eyecatch_path,
-        image_url=target_item.get('image_url'),
-        category=target_item.get('category')
-    )
-
-    clean_title = target_item.get("clean_title") or target_item["title"]
-    uploaded_image_url = hatena_client.upload_image_to_fotolife(eyecatch_path)
-    if not uploaded_image_url:
-        print("Fotolife upload failed. Falling back to dynamic online premium Unsplash image.")
-        uploaded_image_url = img_gen._select_unsplash_image_url(clean_title, target_item.get('category'))
-
-    # 4. Generate Review Article & Validate
     from datetime import datetime
     fetched_date = datetime.now().strftime("%Y-%m-%d")
     recent_entries = hatena_client.get_recent_entries(max_items=5)
-    cat_type = article_gen.detect_category_type(target_item)
-    categories = article_gen.extract_categories_and_tags(target_item, cat_type)
+    img_gen = ImageGenerator()
 
-    title = article_gen.generate_title(target_item, fetched_date)
-    article_content = article_gen.generate_review_article(
-        target_item,
-        image_url=uploaded_image_url,
-        recent_entries=recent_entries,
-        fetched_date=fetched_date,
-    )
+    posted = False
+    for target_item in valid_candidates:
+        print(f"Trying candidate: {target_item['title']} ({target_item['price']})")
+        eyecatch_path = "eyecatch.png"
+        img_gen.generate_eyecatch(
+            prompt=target_item['title'],
+            output_path=eyecatch_path,
+            image_url=target_item.get('image_url'),
+            category=target_item.get('category')
+        )
 
-    passed, val_errors = article_gen.validate_article(
-        title=title,
-        html_content=article_content,
-        item=target_item,
-        categories=categories,
-        fetched_date=fetched_date,
-    )
-    if not passed:
-        print(f"Validation FAILED. Aborting post. Errors: {val_errors}")
+        clean_title = target_item.get("clean_title") or target_item["title"]
+        uploaded_image_url = hatena_client.upload_image_to_fotolife(eyecatch_path)
+        if not uploaded_image_url:
+            uploaded_image_url = img_gen._select_unsplash_image_url(clean_title, target_item.get('category'))
+
+        cat_type = article_gen.detect_category_type(target_item)
+        categories = article_gen.extract_categories_and_tags(target_item, cat_type)
+
+        title = article_gen.generate_title(target_item, fetched_date)
+        article_content = article_gen.generate_review_article(
+            target_item,
+            image_url=uploaded_image_url,
+            recent_entries=recent_entries,
+            fetched_date=fetched_date,
+        )
+
+        passed, val_errors = article_gen.validate_article(
+            title=title,
+            html_content=article_content,
+            item=target_item,
+            categories=categories,
+            fetched_date=fetched_date,
+        )
+        if not passed:
+            print(f"Validation FAILED for '{clean_title}'. Trying next candidate. Errors: {val_errors}")
+            continue
+
+        print("Validation PASSED!")
+        success = hatena_client.post_entry(
+            title=title,
+            html_content=article_content,
+            is_draft=False,
+            categories=categories,
+        )
+        if success:
+            posted = True
+            break
+
+    if not posted:
+        print("All candidates failed validation or posting. Aborting.")
         sys.exit(1)
-
-    print("Validation PASSED!")
-
-    # Post Entry
-    success = hatena_client.post_entry(
-        title=title,
-        html_content=article_content,
-        is_draft=False,
-        categories=categories,
-    )
     
     if success:
         print("=== Auto Post Process Completed Successfully! ===")
