@@ -168,7 +168,7 @@ class ArticleGenerator:
 【出力JSONスキーマ】
 {{
   "target_reader": "この記事の対象読者（1タイプのみ、例：通勤バッグのケーブルを整理したい人）",
-  "conclusion": "結論（誰に向くか／向かないか、ブランド・型番・商品名、価格{price}（{fetched_date}時点）を2〜3文で端的に）",
+  "conclusion": "結論（『どんな人に向くか』と『どんな人に向かないか』を必ず対で2〜3文で端的に提示。ブランド・型番・商品名、価格{price}（{fetched_date}時点）を冒頭で明記）",
   "spec_rows": [
     {{"item": "項目名", "value": "取得データに基づく具体的な値のみ（不明な項目は行自体を作らない）"}}
   ],
@@ -284,7 +284,7 @@ class ArticleGenerator:
                 f'<p style="text-align: center; margin: 16px 0;">'
                 f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
                 f'style="display: inline-block; background: #232F3E; color: #fff; padding: 12px 24px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                f'Amazonで口コミ件数・配送予定日を確認する（{price}／{fetched_date}時点）</a></p>\n'
+                f'Amazonで価格・配送予定日を確認する（{price}／{fetched_date}時点）</a></p>\n'
             )
 
         parts.append('<h2>互換性・購入前の失敗回避ポイント</h2>\n')
