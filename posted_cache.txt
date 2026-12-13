@@ -1122,3 +1122,5 @@ yahoo_irisplaza_h284250
 roomy:10002492
 yahoo_elecom_4549550456111
 arcshop:10001836
+yahoo_lzgp_f18
+pasodentsushin:10773073
