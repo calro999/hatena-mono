@@ -106,30 +106,34 @@ class HatenaAPI:
             print(f"Failed to upload image to Hatena Fotolife: {e}")
             return None
 
-    def post_entry(self, title: str, html_content: str = "", is_draft: bool = False, content: str = "") -> Optional[str]:
-        if not html_content and content:
-            html_content = content
-        """
-        Posts an entry to Hatena Blog using AtomPub API.
-        Returns the published entry URL (str) if successful, or None if failed.
-        """
+    def post_entry(self, title: str, html_content: str, is_draft: bool = False, categories: Optional[List[str]] = None) -> bool:
+        """Posts an entry to Hatena Blog using AtomPub API."""
         if not self.hatena_id or not self.blog_id or not self.api_key or self.hatena_id.startswith("DUMMY"):
             print("Hatena API: Credentials not set or dummy mode. Skipping post.")
             print(f"--- DUMMY API POST ---")
             print(f"Blog ID: {self.blog_id}")
             print(f"Title: {title}")
+            print(f"Categories: {categories or []}")
             print(f"Content:\n{html_content[:500]}...")
             print(f"----------------------")
-            return f"https://{self.blog_id or 'example.hatenablog.com'}/entry/preview-mode"
+            return True
 
         draft_val = "yes" if is_draft else "no"
         url = f"https://blog.hatena.ne.jp/{self.hatena_id}/{self.blog_id}/atom/entry"
+
+        import xml.sax.saxutils as saxutils
+        safe_title = saxutils.escape(title)
+        cat_xml = "\n".join(
+            f'  <category term="{saxutils.escape(c)}" />'
+            for c in (categories or []) if c and str(c).strip()
+        )
         
         xml_payload = f"""<?xml version="1.0" encoding="utf-8"?>
 <entry xmlns="http://www.w3.org/2005/Atom"
        xmlns:app="http://www.w3.org/2007/app">
-  <title>{title}</title>
+  <title>{safe_title}</title>
   <author><name>{self.hatena_id}</name></author>
+{cat_xml}
   <content type="text/html"><![CDATA[
 {html_content}
   ]]></content>
@@ -153,28 +157,44 @@ class HatenaAPI:
             with urllib.request.urlopen(req) as response:
                 if response.status in (201, 200):
                     print("Entry posted successfully via AtomPub API!")
-                    res_body = response.read()
-                    entry_url = None
-                    try:
-                        root = ET.fromstring(res_body)
-                        ns_atom = "{http://www.w3.org/2005/Atom}"
-                        for link_el in root.findall(f"{ns_atom}link"):
-                            if link_el.get("rel") == "alternate":
-                                entry_url = link_el.get("href")
-                                break
-                    except Exception as parse_e:
-                        print(f"Warning: Could not parse response XML for alternate link: {parse_e}")
-
-                    if not entry_url:
-                        entry_url = f"https://{self.blog_id}/"
-                    print(f"Published Blog Entry URL: {entry_url}")
-                    return entry_url
+                    return True
                 else:
                     print(f"Failed to post. Status code: {response.status}")
-                    return None
+                    return False
         except Exception as e:
             print(f"Failed to post entry to Hatena Blog: {e}")
-            return None
+            return False
+
+    def get_recent_entries(self, max_items: int = 10) -> List[Dict[str, str]]:
+        """Fetches recent blog entries (title and alternate URL) from Hatena Blog."""
+        if not self.hatena_id or not self.blog_id or not self.api_key or self.hatena_id.startswith("DUMMY"):
+            return []
+
+        url = f"https://blog.hatena.ne.jp/{self.hatena_id}/{self.blog_id}/atom/entry"
+        headers = self._get_wsse_headers()
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(req) as response:
+                if response.status != 200:
+                    return []
+                xml_data = response.read().decode("utf-8")
+                import xml.etree.ElementTree as ET
+                root = ET.fromstring(xml_data)
+                ns = {'atom': 'http://www.w3.org/2005/Atom'}
+                entries = []
+                for entry in root.findall('atom:entry', ns)[:max_items]:
+                    t_elem = entry.find('atom:title', ns)
+                    link_url = ""
+                    for link in entry.findall('atom:link', ns):
+                        if link.attrib.get("rel") == "alternate":
+                            link_url = link.attrib.get("href", "")
+                            break
+                    if t_elem is not None and t_elem.text and link_url:
+                        entries.append({"title": t_elem.text.strip(), "url": link_url.strip()})
+                return entries
+        except Exception as e:
+            print(f"Error fetching recent entries: {e}")
+            return []
 
     def get_recent_titles(self) -> List[str]:
         """Fetches the titles of recent blog posts from Hatena Blog."""

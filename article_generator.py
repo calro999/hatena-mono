@@ -3,208 +3,361 @@ import re
 import requests
 import json
 import time
-import random
-from typing import Dict, Any, Optional, Tuple
+import urllib.parse
+from typing import Dict, Any, Optional, List
 
 class ArticleGenerator:
     def __init__(self, model_id: str = ""):
         pass
 
     def load_model(self):
-        print("ArticleGenerator: Initialized using online free API router.")
+        print("ArticleGenerator: Initialized using online free API router (No local models loaded).")
         pass
 
-    def generate_review_article(self, item: Dict[str, Any]) -> Tuple[str, str, str]:
-        """
-        Gemini などの LLM を用いて、
-        (title, description_html, content_html) を生成して返す。
-        """
+    FORBIDDEN_WORDS = [
+        "劇的に", "極上", "圧倒的", "確実に守る", "全端末", "あらゆる",
+        "買ってよかった", "使い倒して", "1ヶ月使い倒", "沼にハマる",
+    ]
+
+    def check_required_item_data(self, item: Dict[str, Any]) -> tuple:
+        """商品名・ブランド/型番・価格・主要スペックが揃っているか確認する。"""
+        title = (item.get("title") or "").strip()
+        brand = (item.get("brand") or "").strip()
+        model = (item.get("model") or "").strip()
+        price = (item.get("price") or "").strip()
+        features = item.get("features") or []
+
+        if not title:
+            return False, "商品名が取得できていません"
+        if not brand and not model:
+            # タイトル先頭等にブランド名が含まれるか簡易チェック
+            if len(title.split()) < 2:
+                return False, "ブランド名・型番が取得できていません"
+        if not price or price in ("価格未定", "確認中", "N/A"):
+            return False, "価格情報が取得できていません"
+        if not features or len(features) < 1:
+            return False, "主要スペック（特徴）が取得できていません"
+        return True, "OK"
+
+    def detect_category_type(self, item: Dict[str, Any]) -> str:
+        text = (
+            (item.get("title") or "") + " " +
+            (item.get("category") or "") + " " +
+            " ".join(item.get("features") or [])
+        ).lower()
+        if any(w in text for w in ["充電ケーブル", "usbケーブル", "巻き取り式", "3in1"]):
+            return "charging_cable"
+        if any(w in text for w in ["スマートタグ", "紛失防止", "トラッカー", "airtag", "find my", "探す"]):
+            return "smart_tag"
+        return "general"
+
+    def get_category_required_specs(self, cat_type: str) -> List[str]:
+        if cat_type == "charging_cable":
+            return ["対応コネクタ", "同時充電の可否", "最大出力(W)", "ケーブル長"]
+        if cat_type == "smart_tag":
+            return ["対応OS", "非対応機種", "電池型番・持続期間", "防水等級"]
+        return ["寸法・サイズ", "重量", "対応機種・規格", "電源・出力"]
+
+    def extract_categories_and_tags(self, item: Dict[str, Any], cat_type: str) -> List[str]:
+        cats = []
+        if cat_type == "charging_cable":
+            cats.extend(["充電ケーブル", "ガジェット"])
+        elif cat_type == "smart_tag":
+            cats.extend(["スマートタグ", "紛失防止グッズ"])
+        else:
+            cats.append(item.get("category") or "ガジェット")
+        brand = (item.get("brand") or "").strip()
+        model = (item.get("model") or "").strip()
+        if brand:
+            cats.append(brand)
+        if model:
+            cats.append(model)
+        # 重複除去
+        seen = set()
+        unique = []
+        for c in cats:
+            if c and c not in seen:
+                seen.add(c)
+                unique.append(c)
+        return unique[:5]
+
+    def generate_title(self, item: Dict[str, Any], fetched_date: str) -> str:
+        clean_title = item.get("clean_title") or item.get("title", "")
+        brand = item.get("brand", "")
+        model = item.get("model", "")
+        price = item.get("price", "")
+        cat_type = self.detect_category_type(item)
+
+        if cat_type == "charging_cable":
+            hook = "バッグの中で絡まない充電ケーブル"
+            judge = f"出力・長さ・デメリット（{price}／{fetched_date}時点）"
+        elif cat_type == "smart_tag":
+            hook = "忘れ物・紛失対策のスマートタグ"
+            judge = f"対応OS・電池・注意点（{price}／{fetched_date}時点）"
+        else:
+            hook = "購入前に知っておきたい実用アイテム"
+            judge = f"スペック・デメリット・価格（{price}／{fetched_date}時点）"
+
+        id_part = " ".join(p for p in [brand, model] if p).strip()
+        if id_part and id_part.lower() not in clean_title.lower():
+            product_part = f"{id_part} {clean_title}"
+        else:
+            product_part = clean_title
+        return f"{hook}｜{product_part}の{judge}"
+
+    def generate_review_article(
+        self,
+        item: Dict[str, Any],
+        image_url: str = "",
+        recent_entries: Optional[List[Dict[str, str]]] = None,
+        fetched_date: Optional[str] = None,
+    ) -> str:
+        from datetime import datetime
+        if not fetched_date:
+            fetched_date = datetime.now().strftime("%Y-%m-%d")
+
         title = item.get("title", "")
         clean_title = item.get("clean_title", title)
-        features = "\n".join([f"- {f}" for f in item.get("features", [])])
+        brand = item.get("brand", "")
+        model = item.get("model", "")
+        features_list = item.get("features", [])
+        features = "\n".join([f"- {f}" for f in features_list])
         price = item.get("price", "")
-        caption = item.get("caption", "")
+        url = item.get("url", "")
+        cat_type = self.detect_category_type(item)
+        req_specs = self.get_category_required_specs(cat_type)
 
-        prompt = f"""あなたは月間数百万PVを集める超人気商品レビューメディアのプロ編集長です。
-以下の商品情報を元に、読者が検索結果・SNSから流入した瞬間に心を掴まれ、思わず購入したくなる記事を作成してください。
+        prompt = f"""以下の取得済み商品データのみをもとに、読者が「自分の環境に合うか・購入して失敗しないか」を記事内で判断できる解説記事をJSON形式で作成してください。
 
-【対象商品情報】
-正式商品名: {title}
-製品名略称: {clean_title}
-価格: {price}
-特徴・詳細:
-{caption}
+【厳守事項】
+1. 取得データに無い数値・スペック・対応機種を推測で補うことは禁止です。不明な項目は「商品データに記載なし（購入ページ要確認）」と正直に書いてください。
+2. 実際に使用していないため、「買ってよかった」「1ヶ月使い倒した」「感動した」などの体験談を装う表現は禁止です。
+3. 禁止表現（「劇的に」「極上」「圧倒的」「確実に守る」「全端末」「あらゆる」）は使用しないでください。
+4. 対象読者は1記事につき1つに絞り、ターゲットを混ぜないでください。
+5. 売り文句と後段の説明が矛盾しないようにしてください（例：電池交換式なのに交換不要と書く等）。
+6. 純粋なJSONのみを出力してください（```json 等のマークダウン囲みは不要）。
+
+【取得済み商品データ（取得日: {fetched_date}）】
+- 正式商品名: {title}
+- ブランド: {brand if brand else "商品名内を参照"}
+- 型番: {model if model else "商品名内を参照"}
+- 価格: {price}（{fetched_date}時点）
+- 特徴・スペックデータ:
 {features}
 
-【★極めて重要なセールス・執筆戦略（購入心理の先回りカバー）】
-購入を検討する顧客が心の中で抱く「買わない理由（迷いや懸念・不安など）を10個」あらかじめ深く想定してください。
-（例：価格に見合うか、使いこなせるか、手入れや保管が面倒ではないか、耐久性や品質は大丈夫か、サイズ感や置き場所、類似品で十分ではないか、自分に本当に必要か、後悔しないか、初期設定や扱いが難しくないか、家族や周囲の反応など）
-そして、それら10個の不安や迷いを、先回りして綺麗に解消・カバーする魅力的な文章を本文の中にさりげなく織り込んでください。
+【必須スペック項目（{cat_type}）】
+{", ".join(req_specs)}
 
-※※【厳格な禁止事項】※※
-記事内に「買わない理由」「顧客が躊躇する理由」「デメリット10選」「買わない理由を解消」といった直接的な言葉や見出し、ネガティブな箇条書きは【絶対に書かないでください】。
-あくまで読者にとって「自然で魅力的なメリットやベネフィット、安心できる使い心地」として美しく昇華し、読者が疑問を抱く前に自然と不安が晴れて欲しくなる、エレガントで説得力のあるセールス文章に仕上げてください。AI臭い定型文や使い回しテンプレートは一切排除してください。
-
-【プロセールス・反論処理（買わない理由の先回り解消）の極意（最重要）】
-購入を検討する顧客が「買わない理由・躊躇する心理」を必ず水面下で10個（価格への躊躇、サイズ・置き場所、使いこなせるか、耐久性・手入れの手間、類似品・代替品との違い、今買う理由の不足、失敗したくない不安など）想定してください。
-そして、それらの懸念・不安をすべて覆して解消する魅力や根拠、安心材料を、本文の自然な流れの中にさりげなく散りばめてください。
-※注意（厳格厳守）：
-- 記事内に「買わない理由」「デメリット10選」「購入をためらう理由」などのネガティブな直接的表現・見出し・項目立てをすることは【絶対に禁止】です。
-- あくまで「魅力・メリット・使うことで得られる至福の体験・使い勝手の良さ」として美しく昇華し、読者が疑問を抱く前にスッと納得して背中を押される上品で洗練されたセールス文章を構築してください。
-
-【★アプリ再検索・離脱防止のリンク誘導戦略（最重要ルール）】
-読者が「なるほど、あとでいつものショッピングアプリ（Amazon/楽天/Yahoo!等）で検索して買おう」と離脱するスキを一切与えないでください。
-- 記事本文や小見出しで、フル商品名や確定価格（〇〇円）、具体的なセール値引き額・特典内容を【すべて書ききってネタバレさせることは厳禁】です。
-- 製品の具体的な型番・品番（例: 「型番: ABC-123」や「モデル〇〇」等）は記載しても構いませんが、正式名称や価格はあえて伏せ、「このクラスの逸品」「今注目を集める最新モデル」のように製品の圧倒的魅力やベネフィットのみを情熱的に伝えてください。
-- 「現在の在庫状況・最新のタイムセール価格・限定特典やクーポンの有無は、下記の公式商品ページにてリアルタイムで確認できます」のように、読者が【今すぐリンク先を確認しなければならない理由】を自然に残し、リンク先へとスムーズに誘導してください。
-
-【---TITLE---の生成ルール（最重要・厳格遵守）】
-商品名（ブランド名やメーカー名、製品名、ポケットカイロ等の一般名詞の羅列）をそのままタイトルに並べるのは【厳禁】です。
-「読者が日常で得られる圧倒的なベネフィット・感情を揺さぶる体験・劇的な変化」に焦点を当てた、思わずクリックして読みたくなる魅力的なタイトルを作成してください。
-※「スヌーピー」「ハローキティ」等の超有名キャラクターや「書籍・漫画の作品名」以外は、一般的なブランド名（Coolean等）や型番・製品名はタイトルに入れず、手に入る体験や価値を主役にしてください。
-（悪い例：10秒で包み込む極上の温もり Coolean POMI ポケットカイロ）
-（良い例：かじかむ指先が10秒でとろける。冬の通勤が劇的に変わる手のひらサイズの極上温もり）
-※「【本音レビュー】」「【正直レビュー】」「【話題】」「【速報】」「まとめ」などの使い回しテンプレート接頭辞は【絶対に使用禁止】です。
-※30〜40文字程度の、自然で洗練された日本語のタイトルを1つだけ出力してください。
-
-【必須の出力フォーマット（厳格遵守）】
-必ず以下のセクション区切り記号を使って出力してください。
-
----TITLE---
-読者の感情を動かし、日常が劇的に変わるベネフィットがひと目で突き刺さる【完全独自のブログ記事タイトル】を出力。
-ブランド名や型番をただ並べるのではなく、そのアイテムがもたらす最高の体験を言葉にしてください。
-
----DESCRIPTION---
-検索エンジンやブログ一覧の「ディスクリプション（抜粋）」として表示される、記事冒頭のリード文（3行・約100〜130文字）。
-※記号の羅列やアフィリエイト定型文は一切書かず、誰のどんな悩みを解決するのか、商品の最大の見どころは何かを最初の3行で魅力的に伝えてください。
-
----CONTENT---
-読者が引き込まれる本文HTML（800〜1400文字程度）。
-見出し（<h3>）、段落（<p>）、箇条書き（<ul><li>）、太字（<b>）を使って美しく整形してください。
-読者の共感・リアルな使い心地・日常が劇的に良くなるベネフィット・購入時の迷いを払拭する安心感・背中を押す購入推奨を感情豊かに執筆してください。
-前置きや挨拶、解説文は一切不要です。
-"""
+【出力JSONスキーマ】
+{{
+  "target_reader": "この記事の対象読者（1タイプのみ、例：通勤バッグのケーブルを整理したい人）",
+  "conclusion": "結論（誰に向くか／向かないか、ブランド・型番・商品名、価格{price}（{fetched_date}時点）を2〜3文で端的に）",
+  "spec_rows": [
+    {{"item": "項目名", "value": "取得データに基づく値（不明な場合は「商品ページで確認」）"}}
+  ],
+  "merits": ["具体的な数字や条件つきのメリット1", "メリット2", "メリット3"],
+  "demerits": ["デメリット・注意点・向かない人の条件1", "注意点2"],
+  "compatibility": "互換性・失敗回避情報（対応/非対応、付属品の有無、別売り品、サイズ・重量、保証や配送目安など購入直前の不安を埋める内容。不明点は要確認と明記）",
+  "faqs": [
+    {{"q": "検索されそうな疑問1", "a": "取得データの範囲での回答（分からないことは分からないと明記）"}},
+    {{"q": "疑問2", "a": "回答2"}},
+    {{"q": "疑問3", "a": "回答3"}}
+  ],
+  "summary": "まとめ（最終的な購入判断の基準を1〜2文で）"
+}}"""
 
         generators = [
-            ("Gemini API (Free Tier)", self._generate_with_gemini),
             ("Groq API (Llama 3.3 70B)", self._generate_with_groq),
-            ("GitHub Models API", self._generate_with_github_models),
+            ("GitHub Models API (Free for Actions/PAT)", self._generate_with_github_models),
+            ("Gemini API (Free Tier)", self._generate_with_gemini),
             ("OpenRouter Free API", self._generate_with_openrouter),
+            ("Hugging Face API (Free Tier)", self._generate_with_huggingface),
         ]
 
-        raw_text = None
+        raw_article = None
         for name, gen_fn in generators:
             try:
                 print(f"Attempting article generation with {name}...")
                 res = gen_fn(prompt)
-                if res and len(res.strip()) > 300:
-                    raw_text = res.strip()
+                if res and len(res.strip()) > 200:
+                    raw_article = res.strip()
                     print(f"Successfully generated article using {name}!")
                     break
             except Exception as e:
                 print(f"Error calling {name}: {e}. Trying next fallback...")
 
-        parsed_title, parsed_desc, parsed_content = self._parse_generated_output(raw_text, clean_title, title, price)
-        return parsed_title, parsed_desc, parsed_content
+        data = None
+        if raw_article:
+            cleaned = re.sub(r'<think>.*?</think>', '', raw_article, flags=re.DOTALL).strip()
+            cleaned = re.sub(r'^```(?:json)?\s*', '', cleaned)
+            cleaned = re.sub(r'\s*```$', '', cleaned)
+            m = re.search(r'\{.*\}', cleaned, flags=re.DOTALL)
+            if m:
+                try:
+                    data = json.loads(m.group(0), strict=False)
+                except Exception:
+                    data = None
 
-    def _parse_generated_output(self, raw_text: Optional[str], clean_title: str, title: str, price: str) -> Tuple[str, str, str]:
-        """LLMの出力を (title, description, content) にパース。万一パース失敗時のフォールバックも完備。"""
-        if raw_text and "---TITLE---" in raw_text and "---DESCRIPTION---" in raw_text and "---CONTENT---" in raw_text:
-            try:
-                parts = raw_text.split("---TITLE---")[1].split("---DESCRIPTION---")
-                gen_title = parts[0].strip().replace("\n", " ")
-                gen_title = re.sub(r'^(TITLE:|タイトル[:：]|【.*?】)\s*', '', gen_title).strip()
-                gen_title = re.sub(r'\s+', ' ', gen_title)
+        # フォールバック（取得済みデータのみで構成し、推測は一切入れない）
+        if not isinstance(data, dict) or not data.get("conclusion"):
+            spec_rows = [{"item": "ブランド / 型番", "value": f"{brand} {model}".strip() or clean_title}]
+            spec_rows.append({"item": f"価格（{fetched_date}時点）", "value": price})
+            for rs in req_specs:
+                matched = next((f for f in features_list if any(k in f for k in rs.split("・")[0].split("(")[0])), None)
+                spec_rows.append({"item": rs, "value": matched if matched else "商品ページで確認"})
+            data = {
+                "target_reader": "購入前にスペックと注意点を整理したい方",
+                "conclusion": f"{brand} {model}（{clean_title}）は、{fetched_date}時点で{price}の商品です。取得できた仕様の範囲では、{features_list[0] if features_list else '基本仕様'}を重視する方に向いています。一方、非対応機種や詳細な付属品は購入前に商品ページでの確認が必要です。",
+                "spec_rows": spec_rows,
+                "merits": features_list[:3] if features_list else [f"価格が{price}（{fetched_date}時点）と明記されている点"],
+                "demerits": [
+                    "取得データに記載のない細かな互換性・保証条件は、購入前に販売ページで確認する必要があります。",
+                    "用途や環境によってはオーバースペック、または仕様が合わない可能性があるため、向かない人の条件を確認してください。"
+                ],
+                "compatibility": "対応機種・非対応機種・付属品の有無・配送目安の詳細は、必ずAmazonの商品ページ内の仕様欄で確認してください。",
+                "faqs": [
+                    {"q": f"{clean_title}の価格はいくらですか？", "a": f"{fetched_date}時点の取得価格は{price}です。最新価格と送料はAmazon商品ページでご確認ください。"},
+                    {"q": "自分の環境・機種に対応していますか？", "a": "取得できた仕様に記載のない機種については、対応可否を断定できません。商品ページの対応表をご確認ください。"},
+                    {"q": "保証や付属品はどうなっていますか？", "a": "取得データに保証期間や同梱物の詳細が明記されていない場合は、販売元の案内をご確認ください。"}
+                ],
+                "summary": f"{brand} {model}（{clean_title}）は、記載スペックと自分の用途が一致する場合に検討しやすい製品です。"
+            }
 
-                subparts = parts[1].split("---CONTENT---")
-                gen_desc = subparts[0].strip()
-                gen_desc = re.sub(r'^(DESCRIPTION:|ディスクリプション[:：])\s*', '', gen_desc).strip()
+        # HTML組み立て（必須順序：PR表記 → 結論 → 画像＋冒頭CTA → スペック表 → メリット → デメリット＋中盤CTA → 互換性 → FAQ → 内部リンク → まとめ＋末尾CTA）
+        parts = []
+        parts.append(f'<p><strong>PR</strong>：この記事はアフィリエイトリンクを含みます（情報取得日：{fetched_date}）。</p>\n')
+        parts.append(f'<h2>結論：{clean_title}は誰に向くか</h2>\n')
+        parts.append(f'<p>{data.get("conclusion", "")}</p>\n')
 
-                gen_content = subparts[1].strip()
-                gen_content = re.sub(r'^(CONTENT:|本文[:：])\s*', '', gen_content).strip()
+        if image_url:
+            parts.append(
+                f'<div style="text-align: center; margin: 20px 0;">'
+                f'<img src="{image_url}" alt="{brand} {model} {clean_title}" style="max-width: 100%; height: auto; border-radius: 12px;">'
+                f'</div>\n'
+            )
 
-                # タイトルのクレンジング（途切れ防止: 単純スライスによる中途半端な切断を禁止）
-                if len(gen_title) > 42:
-                    # 句読点やスペースなど意味の区切りがある場合のみ適切にトリム、なければそのまま活かす
-                    for sep in ['！', '!', '？', '?', ' ', '　', '。']:
-                        if sep in gen_title[:38]:
-                            idx = gen_title[:38].rfind(sep)
-                            if idx > 15:
-                                gen_title = gen_title[:idx+1].strip()
-                                break
-                if not gen_title:
-                    gen_title = "日常のストレスが消える！一度使うと手放せない感動の体験を徹底解説"
+        if url:
+            parts.append(
+                f'<p style="text-align: center; margin: 16px 0;">'
+                f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+                f'style="display: inline-block; background: #FF9900; color: #fff; padding: 12px 24px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                f'Amazonで{clean_title}の最新価格・在庫を確認する（{fetched_date}時点 {price}）</a></p>\n'
+            )
 
-                # ディスクリプションのHTML整形（改行を反映）
-                desc_html = f'<p class="entry-lead" style="font-size: 16px; line-height: 1.8; color: #333; margin-bottom: 24px;">{gen_desc}</p>'
+        parts.append('<h2>基本スペック表</h2>\n')
+        parts.append('<table style="width:100%; border-collapse:collapse; margin:16px 0;">\n<tbody>\n')
+        for row in data.get("spec_rows", []):
+            k = row.get("item", "")
+            v = row.get("value", "")
+            parts.append(f'<tr><th style="border:1px solid #ddd; padding:8px; background:#f7f7f7; text-align:left; width:35%;">{k}</th><td style="border:1px solid #ddd; padding:8px;">{v}</td></tr>\n')
+        parts.append('</tbody>\n</table>\n')
 
-                return gen_title, desc_html, gen_content
-            except Exception as e:
-                print(f"Error parsing LLM output: {e}. Falling back to default layout.")
+        parts.append('<h2>メリット（確認できる仕様・条件）</h2>\n<ul>\n')
+        for m in data.get("merits", []):
+            parts.append(f'<li>{m}</li>\n')
+        parts.append('</ul>\n')
 
-        # フォールバック生成（手動テンプレートでも商品名ベタ貼りを排除し魅力・ベネフィット訴求）
-        fallback_title = "日々の暮らしが劇的に快適になる！使って実感した極上の使い心地"
-        fallback_desc = f'<p class="entry-lead" style="font-size: 16px; line-height: 1.8; color: #333; margin-bottom: 24px;">実際に使ってわかったリアルな魅力と感動の理由をお届け。日々の暮らしのストレスを減らし、QOLを劇的に上げてくれる今注目の逸品です。</p>'
-        fallback_content = f"""<h3>実際に使って感動した「{clean_title}」の圧倒的な使い心地</h3>
-<p>日々の生活や作業のなかで、「もっと使いやすいものはないか」と探している方にぜひ試していただきたいのがこのアイテムです。細部まで使い勝手が計算されており、手に取るたびに満足感を味わえます。</p>
+        parts.append('<h2>デメリット・注意点・向かない人</h2>\n<ul>\n')
+        for d in data.get("demerits", []):
+            parts.append(f'<li>{d}</li>\n')
+        parts.append('</ul>\n')
 
-<h3>購入前にチェックしておきたいポイントと魅力</h3>
-<ul>
-  <li><b>直感的な使いやすさ</b>：余計な手間がかからず、届いたその日からすぐに快適さを実感できます。</li>
-  <li><b>洗練されたデザイン</b>：どんなお部屋やデスクにも自然に馴染むスマートな外観。</li>
-  <li><b>抜群のコストパフォーマンス</b>：価格以上のクオリティで、長く愛用できる仕上がりです。</li>
-</ul>
+        if url:
+            parts.append(
+                f'<p style="text-align: center; margin: 16px 0;">'
+                f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+                f'style="display: inline-block; background: #232F3E; color: #fff; padding: 12px 24px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                f'Amazonで口コミ件数・配送予定日を確認する（{price}／{fetched_date}時点）</a></p>\n'
+            )
 
-<h3>今すぐチェックして損はないイチオシ商品</h3>
-<p>セール期間やポイントアップ期間は特に注文が集中し、在庫が薄くなることも珍しくありません。気になっている方は、ぜひ楽天市場の公式取扱店で最新の価格と在庫をチェックしてみてください！</p>"""
-        return fallback_title, fallback_desc, fallback_content
+        parts.append('<h2>互換性・購入前の失敗回避ポイント</h2>\n')
+        parts.append(f'<p>{data.get("compatibility", "")}</p>\n')
 
-    def _generate_with_gemini(self, prompt: str) -> Optional[str]:
-        api_key = os.environ.get("GEMINI_API_KEY")
-        if not api_key:
-            return None
-        
-        models = [
-            "gemini-4-hydrogen",
-            "gemini-4-neon",
-            "gemini-4-carbon",
-            "gemini-4-argon",
-            "gemini-3.5-flash-lite",
-            "gemini-3.5-flash",
-            "gemini-3.1-flash-lite",
-            "gemini-3-flash",
-            "gemini-3.6-flash",
-            "gemini-3.7-flash",
-            "gemini-2.5-pro",
-            "gemini-3.1-pro"
-        ]
-        headers = {"Content-Type": "application/json"}
-        for model_name in models:
-            try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-                payload = {
-                    "contents": [{
-                        "parts": [{
-                            "text": "あなたはプロの商品レビュー編集者です。指示された厳格な出力フォーマットを守り、日本語で指定セクションのみを出力してください。\n\n" + prompt
-                        }]
-                    }],
-                    "generationConfig": {
-                        "temperature": 0.8,
-                        "maxOutputTokens": 3000
-                    }
-                }
-                resp = requests.post(url, headers=headers, json=payload, timeout=20)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    candidate = data.get("candidates", [{}])[0]
-                    parts = candidate.get("content", {}).get("parts", [])
-                    text = "".join(p.get("text", "") for p in parts if p.get("text")).strip()
-                    if text and len(text) > 200 and "---TITLE---" in text:
-                        print(f"Successfully generated article via Gemini API ({model_name}).")
-                        return text
-            except Exception as e:
-                print(f"Gemini API ({model_name}) error: {e}")
-        return None
+        parts.append('<h2>よくある質問（FAQ）</h2>\n')
+        for qa in data.get("faqs", []):
+            parts.append(f'<h3>Q. {qa.get("q", "")}</h3>\n<p>A. {qa.get("a", "")}</p>\n')
+
+        # 実在する関連記事URLがある場合のみ内部リンクを挿入（href="#" は絶対に作らない）
+        valid_entries = [e for e in (recent_entries or []) if e.get("url", "").startswith("http") and e.get("title")]
+        if valid_entries:
+            parts.append('<h2>あわせて読みたい関連記事</h2>\n<ul>\n')
+            for e in valid_entries[:2]:
+                parts.append(f'<li><a href="{e["url"]}">{e["title"]}</a></li>\n')
+            parts.append('</ul>\n')
+
+        parts.append('<h2>まとめ</h2>\n')
+        parts.append(f'<p>{data.get("summary", "")}</p>\n')
+
+        if url:
+            parts.append(
+                f'<p style="text-align: center; margin: 20px 0;">'
+                f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+                f'style="display: inline-block; background: #FF9900; color: #fff; padding: 14px 28px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                f'Amazonで{brand} {model}の詳細・ポイント還元を見る（{fetched_date}時点 {price}）</a></p>\n'
+            )
+
+        return "".join(parts)
+
+    def validate_article(
+        self,
+        title: str,
+        html_content: str,
+        item: Dict[str, Any],
+        categories: List[str],
+        fetched_date: str,
+    ) -> tuple:
+        """公開前バリデーション（8項目）。1つでもNGなら (False, 詳細) を返す。"""
+        errors = []
+        brand = (item.get("brand") or "").strip()
+        model = (item.get("model") or "").strip()
+        price = (item.get("price") or "").strip()
+
+        # 1. タイトルまたは冒頭にブランド名＋型番
+        head_text = (title + " " + html_content[:400]).lower()
+        if brand and brand.lower() not in head_text:
+            errors.append(f"ブランド名({brand})がタイトルまたは冒頭にありません")
+        if model and model.lower() not in head_text:
+            errors.append(f"型番({model})がタイトルまたは冒頭にありません")
+
+        # 2. 価格・取得日が本文にある
+        if not price or price not in html_content:
+            errors.append("価格が本文に含まれていません")
+        if fetched_date not in html_content:
+            errors.append("情報取得日が本文に含まれていません")
+
+        # 3. PR表記が冒頭・最初のCTAより前にある
+        pr_pos = html_content.find("PR")
+        cta_pos = html_content.find("amazon.co.jp")
+        if pr_pos == -1 or (cta_pos != -1 and pr_pos > cta_pos):
+            errors.append("PR表記が冒頭・最初のCTAより前にありません")
+
+        # 4. スペック表、デメリット、向かない人、FAQがある
+        for required_sec in ["<table", "デメリット", "向かない", "FAQ"]:
+            if required_sec not in html_content:
+                errors.append(f"必須セクション({required_sec})が欠落しています")
+
+        # 5. CTAは3箇所以下、文言に価格/確認内容がある
+        cta_links = re.findall(r'<a[^>]+amazon\.co\.jp[^>]*>(.*?)</a>', html_content, flags=re.DOTALL)
+        if len(cta_links) == 0 or len(cta_links) > 3:
+            errors.append(f"CTA数が不正です（{len(cta_links)}箇所）")
+        for c_text in cta_links:
+            if price not in c_text and "確認" not in c_text:
+                errors.append(f"CTA文言に価格・確認内容がありません: {c_text}")
+
+        # 6. href="#" や空リンクがない
+        if 'href="#"' in html_content or 'href=""' in html_content:
+            errors.append("空リンク(href='#')が含まれています")
+
+        # 7. 禁止表現・体験談装いがない
+        for fw in self.FORBIDDEN_WORDS:
+            if fw in title or fw in html_content:
+                errors.append(f"禁止表現が含まれています: {fw}")
+
+        # 8. カテゴリ・タグがある
+        if not categories:
+            errors.append("カテゴリ・タグが設定されていません")
+
+        return len(errors) == 0, errors
 
     def _generate_with_groq(self, prompt: str) -> Optional[str]:
         api_key = os.environ.get("GROQ_API_KEY")
@@ -216,63 +369,151 @@ class ArticleGenerator:
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
-        models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+        models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama3-8b-8192"]
+        sys_msg = "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示されたルールを厳格に守り、日本語で前置き・後書きなしでブログ本文のみを出力してください。"
+        
         for model in models:
             payload = {
                 "model": model,
                 "messages": [
-                    {"role": "system", "content": "あなたはプロの商品レビュー編集者です。指示されたフォーマット（---TITLE---, ---DESCRIPTION---, ---CONTENT---）を厳格に守り日本語で出力してください。"},
+                    {"role": "system", "content": sys_msg},
                     {"role": "user", "content": prompt}
                 ],
-                "temperature": 0.8
+                "temperature": 0.7
             }
             try:
-                res = requests.post(url, headers=headers, json=payload, timeout=20)
+                res = requests.post(url, headers=headers, json=payload, timeout=30)
                 if res.status_code == 200:
                     text = res.json()["choices"][0]["message"]["content"]
-                    if text and len(text.strip()) > 200 and "---TITLE---" in text:
+                    if text and len(text.strip()) > 200:
                         return text.strip()
+                else:
+                    print(f"Groq API ({model}) status: {res.status_code}")
             except Exception as e:
-                print(f"Groq ({model}) error: {e}")
+                print(f"Groq API ({model}) error: {e}")
+        return None
+
+    def _generate_with_gemini(self, prompt: str) -> Optional[str]:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            return None
+        
+        for model_name in ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            headers = {"Content-Type": "application/json"}
+            payload = {
+                "contents": [{
+                    "parts": [{
+                        "text": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示された厳格なルールと章構成を完全に守り、余計な挨拶や解説を一切含まないブログ本文のみを出力します。\n\n" + prompt
+                    }]
+                }],
+                "generationConfig": {
+                    "temperature": 0.7,
+                    "maxOutputTokens": 2000
+                }
+            }
+            if "2.5" in model_name:
+                payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
+            try:
+                resp = requests.post(url, headers=headers, json=payload, timeout=30)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidate = data.get("candidates", [{}])[0]
+                    parts = candidate.get("content", {}).get("parts", [])
+                    text = "".join(p.get("text", "") for p in parts if p.get("text")).strip()
+                    if len(text) > 200:
+                        return text
+                else:
+                    print(f"Gemini API ({model_name}) returned status {resp.status_code}: {resp.text[:100]}")
+            except Exception as e:
+                print(f"Gemini API ({model_name}) error: {e}")
         return None
 
     def _generate_with_github_models(self, prompt: str) -> Optional[str]:
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
         if not token:
             return None
-        url = "https://models.github.ai/inference/chat/completions"
-        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        
+        url = "https://models.inference.ai.azure.com/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json"
+        }
         payload = {
-            "model": "openai/gpt-4o-mini",
+            "model": "gpt-4o-mini",
             "messages": [
-                {"role": "system", "content": "あなたはプロの商品レビュー編集者です。---TITLE---, ---DESCRIPTION---, ---CONTENT---の区切りを守り日本語で出力してください。"},
+                {"role": "system", "content": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示されたルールを厳格に守り、日本語で前置き・後書きなしでブログ本文のみを出力してください。"},
                 {"role": "user", "content": prompt}
             ],
-            "temperature": 0.8
+            "temperature": 0.7
         }
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=20)
-            if resp.status_code == 200:
+        resp = requests.post(url, headers=headers, json=payload, timeout=30)
+        if resp.status_code == 200:
+            try:
                 return resp.json()["choices"][0]["message"]["content"]
-        except Exception:
-            pass
+            except (KeyError, IndexError):
+                return None
+        else:
+            print(f"GitHub Models API returned status {resp.status_code}: {resp.text}")
         return None
 
     def _generate_with_openrouter(self, prompt: str) -> Optional[str]:
         api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key:
             return None
+        
         url = "https://openrouter.ai/api/v1/chat/completions"
-        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
         payload = {
             "model": "google/gemma-2-9b-it:free",
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.8
+            "messages": [
+                {"role": "system", "content": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示された厳格なルールを守り、余計な解説を一切含まない日本語ブログ本文のみを出力します。"},
+                {"role": "user", "content": prompt}
+            ],
+            "temperature": 0.7
         }
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=20)
-            if resp.status_code == 200:
-                return resp.json()["choices"][0]["message"]["content"]
-        except Exception:
-            pass
+        resp = requests.post(url, headers=headers, json=payload, timeout=30)
+        if resp.status_code == 200:
+            data = resp.json()
+            try:
+                return data["choices"][0]["message"]["content"]
+            except KeyError:
+                return None
+        else:
+            print(f"OpenRouter API returned status {resp.status_code}: {resp.text}")
+        return None
+
+    def _generate_with_huggingface(self, prompt: str) -> Optional[str]:
+        api_key = os.environ.get("HF_API_KEY") or os.environ.get("HF_TOKEN")
+        if not api_key:
+            return None
+        
+        model_id = "Qwen/Qwen2.5-72B-Instruct"
+        url = f"https://api-inference.huggingface.co/models/{model_id}"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "inputs": f"<|im_start|>system\nあなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。日本語で余計な前置きや後書きなしに、本文のみを出力します。<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n",
+            "parameters": {
+                "max_new_tokens": 1500,
+                "temperature": 0.7
+            }
+        }
+        resp = requests.post(url, headers=headers, json=payload, timeout=45)
+        if resp.status_code == 200:
+            data = resp.json()
+            try:
+                text = data[0]["generated_text"]
+                if "assistant\n" in text:
+                    return text.split("assistant\n")[-1]
+                return text
+            except (KeyError, IndexError):
+                return None
+        else:
+            print(f"Hugging Face API returned status {resp.status_code}: {resp.text}")
         return None
