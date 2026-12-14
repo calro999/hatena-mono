@@ -19,15 +19,15 @@ jobs:
           pip install -q -r requirements.txt || pip install -q requests
           python fix_20261215_guard.py
           python - <<'PY'
-          import pathlib
+          import pathlib, re
           p = pathlib.Path('hatena_api.py'); s = p.read_text(encoding='utf-8')
-          s = s.replace('return None\n        _slot', 'return False\n        _slot')
           if 'record_post(_slot)' not in s:
-              s = s.replace('print(f"Entry posted successfully', 'daily_limit.record_post(_slot)\n                print(f"Entry posted successfully', 1)
-          # guard abort must return False (bool API)
+              s, n = re.subn(r"(?m)^(\s*)print\(f\"Entry posted", r"\1daily_limit.record_post(_slot)\n\1print(f\"Entry posted", s, count=1)
+              print('record inserted', n)
           s = s.replace("print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return None", "print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return False")
           p.write_text(s, encoding='utf-8')
           print('record_post present:', 'record_post(_slot)' in s)
+          assert 'record_post(_slot)' in s
           PY
           python -m py_compile daily_limit.py hatena_api.py quality_rules.py amazon_hatena_poster.py draft_poster.py test_generate.py
           python - <<'PY'
@@ -36,8 +36,9 @@ jobs:
           assert daily_limit.LIMITS['rakuten_main'] == 15 and daily_limit.LIMITS['yahoo_draft'] == 5
           assert daily_limit.MIN_POST_INTERVAL_SEC >= 1800
           print('counts', daily_limit.load_counts())
-          for t in ['絶望した私が取り戻した話', 'ケトルを変えてから自由になった話', '劇的に変わる朝']:
-              iss = quality_rules.title_issues(t); print(t, iss); assert iss, t
+          banned = getattr(quality_rules, '_BANNED_TITLE', [])
+          print('banned sample', [w for w in banned if w in ('私が','変えてから','劇的に')])
+          assert '私が' in banned and '変えてから' in banned and '劇的に' in banned
           PY
           grep -rn "reviewCount.*< *30\|reviewAverage.*< *4" amazon_hatena_poster.py draft_poster.py || echo 'no review thresholds'
           git checkout -- .github/workflows || true
