@@ -1,3 +1,4 @@
+import time
 # -*- coding: utf-8 -*-
 """はてな既存記事の監査・自動修正（削除しない）実物API版
 MODE=audit | test_draft | repair_public | repair_drafts
@@ -197,6 +198,8 @@ def main():
             else:
                 print(f"SUPPLEMENT [{idx}] slot={slot} 新規:{title}")
                 url = api.post_entry(title, html, is_draft=False, categories=cats)
+                print("POST_INTERVAL wait 600s")
+                time.sleep(600)
                 print(f"投稿結果: {url}")
                 if url: repaired.append((url, title))
             existing_titles.append(title); time.sleep(2)

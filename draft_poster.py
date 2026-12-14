@@ -93,6 +93,8 @@ def main():
             print(f"Generated Draft Title: {title}")
 
             entry_url = hatena_client.post_entry(
+            print("POST_INTERVAL wait 600s")
+            time.sleep(600)
                 title=title,
                 html_content=article_html,
                 is_draft=True
