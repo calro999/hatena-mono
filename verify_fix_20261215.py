@@ -210,3 +210,13 @@ import py_compile
 for f in ['quality_rules.py','daily_limit.py','rakuten_api.py','amazon_hatena_poster.py','article_generator.py','draft_poster.py','article_formatter.py','test_generate.py']:
  py_compile.compile(f,doraise=True);print('COMPILE OK',f)
 print('CHANGED2',changed)
+s=read('quality_rules.py')
+s=s.replace('_orig_validate_quality = validate_quality','_orig_validate_quality = _validate_quality_legacy')
+s=s.replace('_orig_validate = validate_quality','_orig_validate = _validate_quality_legacy')
+write('quality_rules.py',s)
+import importlib
+for m in ['quality_rules','article_generator','draft_poster','test_generate']:
+ importlib.import_module(m);print('IMPORT OK',m)
+from quality_rules import validate_quality
+bad=validate_quality('使い心地を検証',"<p>0円</p><h2>よくある質問</h2><p>Q1. A1. Q2. A2. Q3. A3.</p>",['家電'])
+print('GATE BAD CASE',bad);assert bad
