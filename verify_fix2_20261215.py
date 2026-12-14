@@ -33,3 +33,12 @@ from quality_rules import validate_quality
 bad=validate_quality('使い心地を検証',"<p>0円</p><h2>よくある質問</h2><p>Q1. A1. Q2. A2. Q3. A3.</p>",['家電'])
 print('GATE BAD CASE',bad);assert bad
 import daily_limit;print('LIMITS',daily_limit.LIMITS)
+
+s=read('article_generator.py')
+s=s.replace('cta_url=affiliate_url','cta_url=product.get("url") or product.get("affiliateUrl") or ""')
+write('article_generator.py',s)
+print('CTA URL FIXED')
+
+
+
+
