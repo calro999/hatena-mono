@@ -78,100 +78,39 @@ def main():
     recent_titles_str = " ".join(recent_titles).lower()
 
     # 2. Fetch Items directly from Rakuten Ichiba API (Main)
-    print(f"Fetching items directly from Rakuten API for keywords: '{search_keywords}'...")
-    app_id = os.environ.get("RAKUTEN_APP_ID", "").strip()
-    aff_id = os.environ.get("RAKUTEN_AFFILIATE_ID", "").strip()
+    print(f"Fetching items directly from Rakuten API (RakutenAPI) for keywords: '{search_keywords}'...")
+    from rakuten_api import RakutenAPI
+    rakuten_client = RakutenAPI()
     items = []
-    if app_id:
-        import requests as _req
-        import urllib.parse as _up
-        params = {
-            "applicationId": app_id,
-            "keyword": search_keywords,
-            "hits": 10,
-            "format": "json",
-            "sort": "standard",
-        }
-        if aff_id:
-            params["affiliateId"] = aff_id
-        try:
-            r = _req.get("https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601", params=params, timeout=15)
-            if r.status_code == 200:
-                for entry in r.json().get("Items", []):
-                    it = entry.get("Item", {})
-                    name = it.get("itemName", "").strip()
-                    price_val = it.get("itemPrice")
-                    r_url = it.get("affiliateUrl") or it.get("itemUrl") or ""
-                    imgs = it.get("mediumImageUrls") or []
-                    r_img = imgs[0].get("imageUrl", "").replace("?_ex=128x128", "") if imgs else ""
-                    caption = it.get("itemCaption", "")
-                    shop = it.get("shopName", "")
-                    if not name or not price_val or not r_url:
-                        continue
-                    # 楽天商品名からブランド・型番を抽出（先頭語と英数字型番）
-                    tokens = name.split()
-                    brand = tokens[0] if tokens else ""
-                    import re as _re
-                    m_match = _re.search(r'\b[A-Za-z0-9\-]{4,}\b', name)
-                    model = m_match.group(0) if m_match else brand
-                    amz_q = _up.quote(f"{brand} {model}".strip())
-                    amz_url = f"https://www.amazon.co.jp/s?k={amz_q}&tag={amz_associate_tag}"
-                    items.append({
-                        "title": name,
-                        "clean_title": name[:45],
-                        "brand": brand,
-                        "model": model,
-                        "price": f"{int(price_val):,}円",
-                        "url": amz_url,
-                        "rakuten_url": r_url,
-                        "image_url": r_img,
-                        "category": search_keywords.split()[0],
-                        "features": [
-                            f"ショップ: {shop}" if shop else "楽天市場正規取扱店",
-                            f"価格: {int(price_val):,}円",
-                            caption[:120].replace("\n", " ") if caption else name,
-                        ],
-                    })
-        except Exception as e:
-            print(f"Rakuten API error: {e}")
-
-    if not items:
-        for fb_kw in ["家電 人気", "デスク 便利グッズ", "キッチン 便利"]:
-            print(f"Retrying Rakuten API with fallback keyword: '{fb_kw}'...")
-            try:
-                params["keyword"] = fb_kw
-                r = _req.get("https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601", params=params, timeout=15)
-                if r.status_code == 200:
-                    for raw_it in r.json().get("Items", []):
-                        it = raw_it.get("Item", raw_it)
-                        name = it.get("itemName", "")
-                        price_val = it.get("itemPrice", 0)
-                        r_url = it.get("affiliateUrl") or it.get("itemUrl", "")
-                        img_urls = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
-                        r_img = ""
-                        if img_urls and isinstance(img_urls, list):
-                            first_img = img_urls[0]
-                            raw_img = first_img.get("imageUrl", "") if isinstance(first_img, dict) else str(first_img)
-                            r_img = raw_img.split("?")[0] if raw_img else ""
-                        if name and r_url:
-                            items.append({
-                                "asin": it.get("itemCode", ""),
-                                "title": name,
-                                "clean_title": name[:45],
-                                "brand": it.get("shopName", "楽天市場"),
-                                "model": "",
-                                "price": f"￥{int(price_val):,}" if price_val else "",
-                                "url": r_url,
-                                "rakuten_url": r_url,
-                                "image_url": r_img,
-                                "category": fb_kw.split()[0],
-                                "features": [f"価格: {int(price_val):,}円" if price_val else "楽天市場正規取扱店"],
-                            })
-                    if items:
-                        break
-            except Exception as e:
-                print(f"Fallback Rakuten API error: {e}")
-
+    for kw in [search_keywords, "家電 人気", "デスク 便利グッズ", "キッチン 便利"]:
+        raw_items = rakuten_client.search_items(keyword=kw, hits=15)
+        for it in raw_items:
+            name = it.get("itemName", "")
+            price_val = it.get("itemPrice", 0)
+            r_url = it.get("affiliateUrl") or it.get("itemUrl", "")
+            imgs = it.get("imageUrls") or []
+            r_img = imgs[0].split("?")[0] if imgs else ""
+            if name and r_url:
+                items.append({
+                    "asin": it.get("itemCode", ""),
+                    "title": name,
+                    "clean_title": name[:45],
+                    "brand": it.get("shopName", "楽天市場"),
+                    "model": "",
+                    "price": f"￥{int(price_val):,}" if price_val else "",
+                    "url": r_url,
+                    "rakuten_url": r_url,
+                    "image_url": r_img,
+                    "category": kw.split()[0],
+                    "features": [
+                        f"ショップ: {it.get('shopName', '楽天市場')}",
+                        f"価格: {int(price_val):,}円" if price_val else "楽天市場正規取扱店",
+                        (it.get("itemCaption", "") or name)[:120].replace("
+", " "),
+                    ],
+                })
+        if items:
+            break
     if not items:
         print("Error: No Rakuten items fetched. Exiting without Amazon fallback.")
         sys.exit(1)
