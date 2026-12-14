@@ -254,13 +254,22 @@ class ArticleGenerator:
                 f'</div>\n'
             )
 
-        if url:
-            parts.append(
-                f'<p style="text-align: center; margin: 16px 0;">'
-                f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
-                f'style="display: inline-block; background: #FF9900; color: #fff; padding: 12px 24px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                f'Amazonで{clean_title}の最新価格・在庫を確認する（{fetched_date}時点 {price}）</a></p>\n'
-            )
+        rakuten_url = item.get("rakuten_url", "")
+        if url or rakuten_url:
+            cta1_links = []
+            if url:
+                cta1_links.append(
+                    f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+                    f'style="display: inline-block; background: #FF9900; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                    f'Amazonで価格・在庫を確認（{fetched_date}時点 {price}）</a>'
+                )
+            if rakuten_url:
+                cta1_links.append(
+                    f'<a href="{rakuten_url}" target="_blank" rel="nofollow sponsored noopener" '
+                    f'style="display: inline-block; background: #bf0000; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                    f'楽天市場で価格・送料を確認（{fetched_date}時点 {price}）</a>'
+                )
+            parts.append(f'<p style="text-align: center; margin: 16px 0;">{"".join(cta1_links)}</p>\n')
 
         parts.append('<h2>基本スペック表</h2>\n')
         parts.append('<table style="width:100%; border-collapse:collapse; margin:16px 0;">\n<tbody>\n')
@@ -316,13 +325,21 @@ class ArticleGenerator:
         parts.append('<h2>まとめ</h2>\n')
         parts.append(f'<p>{data.get("summary", "")}</p>\n')
 
-        if url:
-            parts.append(
-                f'<p style="text-align: center; margin: 20px 0;">'
-                f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
-                f'style="display: inline-block; background: #FF9900; color: #fff; padding: 14px 28px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                f'Amazonで{brand} {model}の詳細・ポイント還元を見る（{fetched_date}時点 {price}）</a></p>\n'
-            )
+        if url or rakuten_url:
+            cta3_links = []
+            if url:
+                cta3_links.append(
+                    f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
+                    f'style="display: inline-block; background: #FF9900; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                    f'Amazonで{brand} {model}の詳細を見る（{fetched_date}時点 {price}）</a>'
+                )
+            if rakuten_url:
+                cta3_links.append(
+                    f'<a href="{rakuten_url}" target="_blank" rel="nofollow sponsored noopener" '
+                    f'style="display: inline-block; background: #bf0000; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
+                    f'楽天市場で{brand} {model}の詳細を見る（{fetched_date}時点 {price}）</a>'
+                )
+            parts.append(f'<p style="text-align: center; margin: 20px 0;">{"".join(cta3_links)}</p>\n')
 
         return "".join(parts)
 

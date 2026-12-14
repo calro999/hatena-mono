@@ -118,21 +118,59 @@ def main():
     recent_entries = hatena_client.get_recent_entries(max_items=5)
     img_gen = ImageGenerator()
 
+    def fetch_rakuten_info(keyword: str):
+        app_id = os.environ.get("RAKUTEN_APP_ID", "").strip()
+        aff_id = os.environ.get("RAKUTEN_AFFILIATE_ID", "").strip()
+        if not app_id:
+            return None, None
+        try:
+            import requests
+            params = {
+                "applicationId": app_id,
+                "keyword": keyword[:50],
+                "hits": 1,
+                "format": "json",
+            }
+            if aff_id:
+                params["affiliateId"] = aff_id
+            r = requests.get(
+                "https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601",
+                params=params,
+                timeout=10,
+            )
+            if r.status_code == 200:
+                items_r = r.json().get("Items", [])
+                if items_r:
+                    it = items_r[0].get("Item", {})
+                    r_url = it.get("affiliateUrl") or it.get("itemUrl")
+                    imgs = it.get("mediumImageUrls") or []
+                    r_img = imgs[0].get("imageUrl", "").replace("?_ex=128x128", "") if imgs else None
+                    return r_url, r_img
+        except Exception as e:
+            print(f"Rakuten API fetch error: {e}")
+        return None, None
+
     posted = False
     for target_item in valid_candidates:
         print(f"Trying candidate: {target_item['title']} ({target_item['price']})")
-        eyecatch_path = "eyecatch.png"
-        img_gen.generate_eyecatch(
-            prompt=target_item['title'],
-            output_path=eyecatch_path,
-            image_url=target_item.get('image_url'),
-            category=target_item.get('category')
-        )
-
         clean_title = target_item.get("clean_title") or target_item["title"]
-        uploaded_image_url = hatena_client.upload_image_to_fotolife(eyecatch_path)
+        rakuten_url, rakuten_img = fetch_rakuten_info(f"{target_item.get('brand', '')} {target_item.get('model', '')} {clean_title}".strip())
+        if rakuten_url:
+            target_item["rakuten_url"] = rakuten_url
+
+        # 画像は楽天から取得した実商品画像を最優先で使用（Unsplashの404画像を回避）
+        uploaded_image_url = rakuten_img
         if not uploaded_image_url:
-            uploaded_image_url = img_gen._select_unsplash_image_url(clean_title, target_item.get('category'))
+            eyecatch_path = "eyecatch.png"
+            img_gen.generate_eyecatch(
+                prompt=target_item['title'],
+                output_path=eyecatch_path,
+                image_url=target_item.get('image_url'),
+                category=target_item.get('category')
+            )
+            uploaded_image_url = hatena_client.upload_image_to_fotolife(eyecatch_path)
+            if not uploaded_image_url:
+                uploaded_image_url = target_item.get('image_url') or ""
 
         cat_type = article_gen.detect_category_type(target_item)
         categories = article_gen.extract_categories_and_tags(target_item, cat_type)
