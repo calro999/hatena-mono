@@ -194,3 +194,13 @@ def validate_quality(*args, **kwargs):
     if "['" in html or '["' in html:
         errs = errs + ["リスト表記が本文に混入"]
     return errs
+
+_orig_validate=validate_quality
+def validate_quality(title,html,categories=None,existing_titles=None):
+    errs=list(_orig_validate(title,html,categories,existing_titles))
+    for w in ["に変えた話","暮らしが変わった","使ってみた","買ってよかった","愛用しています"]:
+        if w in title or w in html:
+            errs.append("体験談っぽい表現: "+w)
+    if len(title)>60:
+        errs.append("タイトルが長すぎる")
+    return errs
