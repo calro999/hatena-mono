@@ -170,10 +170,10 @@ def main():
         print("テスト生成OK")
         return
     if MODE == "repair_public":
-        slots = ["rakuten"] * 9 + ["amazon"] * 3
+        slots = ["rakuten"]*12 + ["amazon"] * 3
         all_titles = [e["title"] for e in pub]
         keep = {}; existing_titles = []
-        for idx, e in enumerate(pub[:12]):
+        for idx, e in enumerate(pub[:15]):
             slot = slots[idx]
             errors = validate_quality(e["title"], e["content"], e["categories"], [t for t in all_titles if t != e["title"]])
             cta_ok = ("amazon.co.jp" in e["content"]) if slot == "amazon" else ("rakuten.co.jp" in e["content"] and "Amazonでチェック" not in e["content"])
@@ -242,7 +242,7 @@ def main():
         pub3, dr3 = today_entries(fetch_entries(api))
         print(f"最終 公開{len(pub3)}件 下書き{len(dr3)}件")
         ok = audit(dr3, "下書き(最終)")
-        if len(dr3) < 3 or ok < 3:
+        if len(dr3) < 3 or ok<5:
             sys.exit(1)
         return
     print(f"不明なMODE: {MODE}"); sys.exit(2)
