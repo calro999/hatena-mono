@@ -2,6 +2,7 @@ import os
 import sys
 import random
 import time
+POST_INTERVAL_SEC = 600
 from typing import Set
 from yahoo_researcher import YahooResearcher
 from article_formatter import DraftArticleFormatter
@@ -93,8 +94,6 @@ def main():
             print(f"Generated Draft Title: {title}")
 
             entry_url = hatena_client.post_entry(
-            print("POST_INTERVAL wait 600s")
-            time.sleep(600)
                 title=title,
                 html_content=article_html,
                 is_draft=True

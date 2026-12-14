@@ -121,7 +121,7 @@ def main():
                             "rakuten_url": r_url,
                             "image_url": r_img,
                             "category": __import__("quality_rules").category_for_keyword(kw), "keyword": kw, "cta_mode": ("amazon" if slot == "amazon_search_sub" else "rakuten"), "review_count": it.get("reviewCount", 0), "review_average": it.get("reviewAverage", 0),
-                            "features": [(item.get("itemCaption") or "")[:120], f"レビュー{it.get('reviewCount',0)}件・評価{it.get('reviewAverage',0)}"],
+                            "features": [(it.get("itemCaption") or "")[:120], f"レビュー{it.get('reviewCount',0)}件・評価{it.get('reviewAverage',0)}"],
                         })
                 if items:
                     break

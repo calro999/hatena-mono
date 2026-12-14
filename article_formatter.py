@@ -144,7 +144,7 @@ class DraftArticleFormatter:
         parts.append("<h2>性能・使い勝手：何が嬉しいのか</h2><ul>" + "".join(f"<li>{esc(m)}</li>" for m in (data.get('merits') or []) if m) + "</ul>")
         parts.append(cta(yahoo_url, "Yahoo!ショッピングでチェックする"))
         parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in (data.get('demerits') or []) if d) + "</ul>")
-        parts.append(cta(amazon_url, "Amazonでチェックする"))
+        parts.append(cta(amazon_url, "Amazonでも同じ商品を探す"))
         faq_html = "<h2>よくある質問（FAQ）</h2>"
         for i, qa in enumerate((data.get('faq') or [])[:3], 1):
             if isinstance(qa, dict):

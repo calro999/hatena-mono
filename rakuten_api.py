@@ -11,7 +11,7 @@ from typing import List, Dict, Any, Optional
 def clean_product_title(title: str) -> str:
     """楽天特有のSEOキーワード詰め込みやPRタグを除去し、スマートで短い商品名に整形"""
     if not title:
-        return "注目アイテム"
+        return ""
     
     cleaned = title
     # 1. ブラケット・括弧とその中身を削除（【...】, ［...］, [...], （...）, (...), {...}）

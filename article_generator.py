@@ -96,12 +96,12 @@ class ArticleGenerator:
         noun = kw or cat
         hooks = [
             f"毎日の{noun}選び、もう迷いたくない人へ。「{short}」が選ばれる理由",
-            f"「{short}」、使ってみて分かった{noun}の新しい当たり前",
-            f"{noun}の不満はこれで終わり？「{short}」の実力を確かめた",
+            f"「{short}」、商品説明の根拠に基づいて説明する{noun}の新しい当たり前",
+            f"{noun}の不満はこれで終わり？「{short}」の商品説明の根拠に基づいて説明する",
             f"地味にすごい{noun}。「{short}」が暮らしを変えるポイント",
             f"買う前に知りたい「{short}」の本音。向く人・向かない人を正直に",
             f"{noun}をもっとラクに。「{short}」で毎日の手間が減る理由",
-            f"写真で気になった「{short}」。性能と使い勝手を掘り下げた",
+            f"写真で気になった「{short}」。性能と使い勝手を商品説明の根拠に基づいて説明する",
             f"失敗したくない{noun}選び。「{short}」は本当に買いなのか",
             f"「{short}」が人気なのは偶然じゃない。{noun}の決め手を解説",
             f"朝のバタバタが変わる？「{short}」の使い勝手をチェック",
@@ -149,8 +149,8 @@ class ArticleGenerator:
         if mode == "amazon" and not amazon_url:
             q = _re.sub(r"【[^】]*】", "", title_raw)[:60]
             amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(q) + "&tag=mattan0290c-22"
-        cta_url = amazon_url if mode == "amazon" else rakuten_url
-        cta_label = "Amazonでチェックする" if mode == "amazon" else "楽天市場でチェックする"
+        cta_url=amazon_search_url if kind=="amazon" else affiliate_url
+        cta_label="Amazonでも同じ商品を探す" if kind=="amazon" else "楽天市場で価格と在庫を見る"
         img = product.get("image_url") or ""
         feats = product.get("features") or []
         if isinstance(feats, str):
@@ -239,7 +239,7 @@ class ArticleGenerator:
             spec_rows.insert(0, ("ブランド", brand))
         spec_rows.append(("価格", price_label))
         faq = data.get('faq') or data.get('faqs') or []
-        def cta():
+        def cta(kind="rakuten"):
             if not cta_url:
                 return ""
             return (f'<div style="text-align:center;margin:24px 0;">'
@@ -257,7 +257,7 @@ class ArticleGenerator:
         parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in demerits if d) + "</ul>")
         if data.get("compatibility"):
             parts.append(f"<p>{esc(data.get('compatibility'))}</p>")
-        parts.append(cta())
+        parts.append(cta("amazon"))
         faq_html = "<h2>よくある質問（FAQ）</h2>"
         for i, item in enumerate(faq[:3], 1):
             if isinstance(item, dict):
@@ -287,7 +287,7 @@ class ArticleGenerator:
             payload = {
                 "contents": [{
                     "parts": [{
-                        "text": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示された厳格なルールと章構成を完全に守り、余計な挨拶や解説を一切含まないブログ本文のみを出力します。\n\n" + prompt
+                        "text": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を商品説明の根拠に基づいて説明するというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示された厳格なルールと章構成を完全に守り、余計な挨拶や解説を一切含まないブログ本文のみを出力します。\n\n" + prompt
                     }]
                 }],
                 "generationConfig": {
@@ -314,6 +314,11 @@ class ArticleGenerator:
 
 ALLOWED_CATEGORIES = ["生活家電","キッチン用品","収納・整理","掃除・洗濯","美容・健康","ガジェット","睡眠・寝具","ペット用品","旅行用品","子育て用品","暮らしの雑貨"]
 BANNED_TITLE = ["購入前に知っておきたい","実用アイテム","スペック・デメリット・価格","のスペックと使い心地"]
-def validate_quality(title, html, categories=None, existing_titles=None):
+def _validate_quality_local(title, html, categories=None, existing_titles=None):
     from quality_rules import validate_quality as _vq
     return _vq(title, html, categories, existing_titles)
+
+from quality_rules import validate_quality as _strong_validate
+
+def validate_quality(title,html,categories=None,existing_titles=None,**kw):
+ return _strong_validate(title,html,categories,existing_titles,**kw)

@@ -156,7 +156,7 @@ class AmazonPAAPI:
         token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
         if not token:
             return None
-        url = "https://models.github.ai/inference/chat/completions"
+        url = "https://invalid.local/gemini-only"
         headers = {
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json"
