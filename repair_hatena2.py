@@ -154,7 +154,7 @@ def main():
     if MODE == "audit":
         ok_pub = audit(pub, "公開"); ok_dr = audit(dr, "下書き")
         print(f"構成: 公開{len(pub)}/15 下書き{len(dr)}/5")
-        if os.environ.get("STRICT") == "1" and not (len(pub) == 12 and ok_pub == 12 and len(dr) >= 3 and ok_dr >= 3):
+        if os.environ.get("STRICT") == "1" and not (len(pub) == 15 and ok_pub == 15 and len(dr) >= 3 and ok_dr >= 3):
             sys.exit(1)
         return
     if MODE == "test_draft":
@@ -234,7 +234,7 @@ def main():
             if not done:
                 print(" 下書き修正失敗")
         pub2, dr2 = today_entries(fetch_entries(api))
-        need = 3 - len(dr2)
+        need = 5 - len(dr2)
         print(f"下書き現在{len(dr2)}件 不足{need}件")
         for _ in range(max(0, need)):
             import draft_poster
@@ -242,7 +242,7 @@ def main():
         pub3, dr3 = today_entries(fetch_entries(api))
         print(f"最終 公開{len(pub3)}件 下書き{len(dr3)}件")
         ok = audit(dr3, "下書き(最終)")
-        if len(dr3) < 3 or ok<5:
+        if len(dr3) < 5 or ok<5:
             sys.exit(1)
         return
     print(f"不明なMODE: {MODE}"); sys.exit(2)
