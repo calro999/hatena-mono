@@ -215,7 +215,10 @@ def main():
                 print(f"KEEP draft {e['title']}"); continue
             print(f"REPAIR draft 旧:{e['title']} errors={errors}")
             researcher = YahooResearcher(); formatter = DraftArticleFormatter()
-            items = [i for i in researcher.fetch_yahoo_items() if (i.get("review_count") or 0) >= 20 and (i.get("review_rate") or 0) >= 4.0 and i.get("price") and (i.get("images") or i.get("image_url"))]
+            _pool = []
+            for _ in range(5):
+                _pool += researcher.search_items(researcher.get_random_query('mono'), hits=20)
+            items = [i for i in _pool if (i.get('review_count') or 0) >= 20 and (i.get('review_rate') or 0) >= 4.0 and i.get('price') and i.get('images')]
             done = False
             for item in items[:5]:
                 title, html = formatter.generate_article(item, item.get("url") or "")

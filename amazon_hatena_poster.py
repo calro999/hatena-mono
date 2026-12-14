@@ -77,7 +77,7 @@ def main():
     access_key = os.environ.get("RAKUTEN_ACCESS_KEY", "").strip()
     aff_id = os.environ.get("RAKUTEN_AFFILIATE_ID", "").strip()
     items = []
-    for kw in [search_keywords, "家電", "デスク", "キッチン"]:
+    for kw in [search_keywords] + list(__import__("quality_rules").KEYWORD_CATEGORIES.keys()):
         time.sleep(1.5)
         params = {"applicationId": app_id, "keyword": kw, "hits": 30, "format": "json"}
         if access_key: params["accessKey"] = access_key
@@ -99,19 +99,29 @@ def main():
                         first = imgs[0]
                         raw_img = first.get("imageUrl", "") if isinstance(first, dict) else str(first)
                         r_img = raw_img.split("?")[0] if raw_img else ""
-                    if name and r_url:
+                    if not (name and r_url):
+                        continue
+                    if not price_val or price_val <= 0 or not r_img:
+                        continue
+                    if (it.get("reviewCount") or 0) < 30 or (it.get("reviewAverage") or 0) < 4.0:
+                        continue
+                    if any(w in name for w in __import__("quality_rules").BANNED_ITEM_WORDS):
+                        continue
+                    if kw not in name and kw not in (it.get("itemCaption") or ""):
+                        continue
+                    if True:
                         items.append({
                             "asin": it.get("itemCode", ""),
                             "title": name,
                             "clean_title": name[:45],
-                            "brand": it.get("shopName", "楽天市場"),
+                            "brand": __import__("quality_rules").extract_brand(name), "shop_name": it.get("shopName", ""),
                             "model": "",
                             "price": f"￥{int(price_val):,}" if price_val else "",
                             "url": r_url,
                             "rakuten_url": r_url,
                             "image_url": r_img,
-                            "category": kw.split()[0],
-                            "features": [(item.get("itemCaption") or "")[:120], f"レビュー{item.get('reviewCount',0)}件・評価{item.get('reviewAverage',0)}"],
+                            "category": __import__("quality_rules").category_for_keyword(kw), "keyword": kw, "cta_mode": ("amazon" if slot == "amazon_search_sub" else "rakuten"), "review_count": it.get("reviewCount", 0), "review_average": it.get("reviewAverage", 0),
+                            "features": [(item.get("itemCaption") or "")[:120], f"レビュー{it.get('reviewCount',0)}件・評価{it.get('reviewAverage',0)}"],
                         })
                 if items:
                     break
@@ -190,9 +200,7 @@ def main():
     for target_item in valid_candidates:
         print(f"Trying candidate: {target_item['title']} ({target_item['price']})")
         clean_title = target_item.get("clean_title") or target_item["title"]
-        rakuten_url, rakuten_img = fetch_rakuten_info(f"{target_item.get('brand', '')} {target_item.get('model', '')} {clean_title}".strip())
-        if rakuten_url:
-            target_item["rakuten_url"] = rakuten_url
+        rakuten_url, rakuten_img = target_item.get('rakuten_url'), target_item.get('image_url')
 
         # 画像は楽天から取得した実商品画像を最優先で使用（Unsplashの404画像を回避）
         def _verify_img(url: str) -> bool:
@@ -230,17 +238,12 @@ def main():
         cat_type = article_gen.detect_category_type(target_item)
         categories = article_gen.extract_categories_and_tags(target_item, cat_type)
 
-        title = article_gen.generate_title(target_item, fetched_date)
-        article_content = article_gen.generate_review_article(
-            target_item,
-            image_url=uploaded_image_url,
-            recent_entries=recent_entries,
-            fetched_date=fetched_date,
-        )
-        if target_item.get("rakuten_url") and target_item["rakuten_url"] not in article_content:
-            r_cta = f'<div style="text-align:center;margin:24px 0;"><a href="{target_item["rakuten_url"]}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#bf0000;color:#fff;font-weight:bold;padding:12px 28px;border-radius:6px;text-decoration:none;">楽天市場で詳細を見る（{target_item.get("price", "")}）</a></div>'
-            article_content = article_content + "\n" + r_cta
-
+        target_item['existing_titles'] = recent_titles
+        title = article_gen.generate_title(target_item, existing_titles=recent_titles)
+        article_content = article_gen.generate_review_article(target_item, image_url=rakuten_img, recent_entries=recent_entries, fetched_date=fetched_date)
+        if target_item.get('generated_title'):
+            title = target_item['generated_title']
+    
         # CTAリンクを最大3箇所に制限
         import re as _re
         _cta_matches = list(_re.finditer(r'<a[^>]+(?:amazon\.co\.jp|rakuten\.co\.jp)[^>]*>.*?</a>', article_content, flags=_re.DOTALL))
@@ -252,8 +255,7 @@ def main():
             title=title,
             html_content=article_content,
             item=target_item,
-            categories=categories,
-            fetched_date=fetched_date,
+            categories=categories, existing_titles=recent_titles,
         )
         if not passed:
             print(f"Validation FAILED for '{clean_title}'. Trying next candidate. Errors: {val_errors}")

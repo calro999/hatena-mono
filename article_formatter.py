@@ -94,166 +94,62 @@ class DraftArticleFormatter:
                 data[key] = val.strip()
         return data
 
-    def generate_article(self, item: Dict[str, Any], placeholder_affiliate_url: str = "") -> Tuple[str, str]:
-        """各商品ごとに完全に独立した文章・タイトルを生成（使い回し・定型接頭辞は完全禁止）"""
-        name = item.get("name", "")
-        clean_name = item.get("clean_name", name)
-        price = item.get("price", "")
-        desc = item.get("description", "")
-        seller = item.get("seller", "")
-        
-        yahoo_url = placeholder_affiliate_url or item.get("url", "")
-        clean_name = item.get("clean_name") or item.get("clean_title") or "注目アイテム"
-        
-        # Amazon検索アフィリエイトURLの生成
-        from urllib.parse import quote
-        amazon_tag = os.environ.get("AMAZON_ASSOCIATE_TAG", "mattan0290c-22")
-        amazon_url = f"https://www.amazon.co.jp/s?k={quote(clean_name)}&tag={amazon_tag}"
-
-        def build_cta_buttons(main_text: str = "詳細・在庫をチェック") -> str:
-            """Yahoo!とAmazonの2連ボタンスタイル（価格非表示・レスポンシブ）"""
-            return f"""<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin: 30px auto; max-width: 600px;">
-        <a href="{yahoo_url}" target="_blank" rel="noopener noreferrer" style="flex: 1 1 240px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #ff0033 0%, #cc0000 100%); color: #ffffff; font-size: 1.1em; font-weight: bold; text-decoration: none; padding: 14px 24px; border-radius: 50px; box-shadow: 0 4px 12px rgba(255, 0, 51, 0.3); transition: transform 0.2s ease;">
-            <span style="font-size: 0.9em; margin-right: 6px;">🛒</span> Yahoo!で見る
-        </a>
-        <a href="{amazon_url}" target="_blank" rel="noopener noreferrer" style="flex: 1 1 240px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #ff9900 0%, #e68a00 100%); color: #ffffff; font-size: 1.1em; font-weight: bold; text-decoration: none; padding: 14px 24px; border-radius: 50px; box-shadow: 0 4px 12px rgba(255, 153, 0, 0.3); transition: transform 0.2s ease;">
-            <span style="font-size: 0.9em; margin-right: 6px;">📦</span> Amazonで検索結果を見る
-        </a>
-    </div>"""
-        
-        images = item.get("images", [])
-        img1 = images[0] if len(images) > 0 else f"https://item-shopping.c.yimg.jp/i/l/{item.get('image_id')}"
-        img2 = images[1] if len(images) > 1 else img1
-        img3 = images[2] if len(images) > 2 else img1
-
-        prompt = f"""あなたは一流のプロWebコピーライター・商品レビュー専門家です。
-以下のYahoo!ショッピング商品情報に基づき、読者を強く惹きつける完全オリジナルで独立したレビュー記事を作成してください。
-
-【厳格禁止事項（絶対遵守）】
-1. 他の記事と同じ文章、テンプレート構文、定型表現の使い回しは【一切禁止】。
-2. タイトルに「【話題沸騰】」「【本音レビュー】」「【徹底検証】」「まとめ」「速報」などの定型接頭辞を付けることは【絶対禁止】（スパム判定されるため）。
-3. タイトルは絶対に途中で途切れさせず、意味の通る美しい日本語で完結させること（30〜35文字程度）。
-4. HTMLのコメント（<!-- ... -->）は一切出力に含めないこと。
-5. AI臭いありきたりな表現（「いかがでしたでしょうか」「〜してみてはいかがでしょうか」「魅力をご紹介します」等）は排除し、読者に寄り添う自然で熱量のある文章にすること。
-6. 【アプリ再検索・離脱防止ルール（最重要）】読者が「あとでアプリで検索しよう」と離脱しないよう、確定価格（〇〇円）やフル商品名を記事内で全部明かしきらないこと。型番・品番や通称の言及はOKですが、文章中では製品の体験・魅力を語り、「現在の在庫状況・最新価格・クーポンの有無はリンク先で確認」という確認理由を残すCTA文言にしてください。
-
-【商品情報】
-商品名: {name}
-通称: {clean_name}
-価格: {price}
-ショップ: {seller}
-商品説明: {desc}
-
-【出力フォーマット】
-以下のキーを持つJSONオブジェクトのみを出力してください（Markdownの装飾なしで直接JSON文字列のみ出力）：
-{{
-  "title": "商品固有の特徴・ベネフィットが伝わり、途中で絶対に途切れていない魅力的なタイトル（30〜35文字）",
-  "hook_p1": "読者の日常の悩みや現状を突く疑問投げかけ（この商品ならではの具体的なシチュエーション）",
-  "hook_p2": "現状を放置することによるデメリットや潜在的な損失・不便さの指摘",
-  "hook_p3": "この商品を手に入れた瞬間に得られる感動的な変化や解決策の提示",
-  "cta_text_1": "冒頭CTAボタンの文言（商品名を入れた自然な誘導）",
-  "sec1_h2": "解説1の見出し（絵文字付き、この商品ならではの画期的な機能や特徴）",
-  "sec1_p1": "読者の共感や日常の不満・不便さのリアルな描写（約140字）",
-  "sec1_p2": "商品の仕組みやこだわり、特徴の具体的解説（約140字）",
-  "sec1_p3": "実際の使い心地と他にはない圧倒的メリット（約140字）",
-  "cta_text_2": "中盤CTAボタンの文言（価格や詳細を確認したくなるフレーズ）",
-  "sec2_h3": "解説2の見出し（絵文字付き、素材・耐久性・デザインのこだわり）",
-  "sec2_p1": "安心感や安全性、品質への配慮（約140字）",
-  "sec2_p2": "生活のなかで長く愛用できる理由やスマートな活躍（約140字）",
-  "summary_lead": "まとめの問いかけ（妥協をやめて本物を手に入れる決断を促す1文）",
-  "summary_body": "読者の背中をそっと押す、心強い推薦・応援メッセージ（約120字）",
-  "cta_text_3": "最後のCTAボタンの文言（公式商品ページへの後押し）"
-}}"""
-
-        ai_response = self._call_gemini(prompt)
-        parsed = self._parse_llm_json(ai_response) if ai_response else {}
-
-        # タイトルの取得（絶対に途切れさせず、定型接頭辞は完全排除）
-        title = parsed.get("title", "").strip()
-        # 定型タグの除去
-        title = re.sub(r'^(【.*?】|\[.*?\])\s*', '', title).strip()
-        if not title:
-            # フォールバック時も定型語「話題沸騰」を完全排除し、商品固有のタイトルを動的生成
-            title = f"{clean_name}の魅力と使い心地を徹底レビュー"
-
-        hook_p1 = parsed.get("hook_p1") or f"日々の生活の中で、『{clean_name}』の快適さや使い勝手が気になっていませんか？"
-        hook_p2 = parsed.get("hook_p2") or "我慢や妥協を続けていると、日々の小さなストレスや時間のロスが積み重なってしまいます。"
-        hook_p3 = parsed.get("hook_p3") or f"そんな悩みをスマートに解消してくれる『{clean_name}』なら、手にしたその日からワンランク上の心地よさを実感できます。"
-        cta_text_1 = parsed.get("cta_text_1") or f"『{clean_name}』の公式商品ページを見る"
-
-        sec1_h2 = parsed.get("sec1_h2") or f"✨ 日常の快適さを底上げする『{clean_name}』のこだわり"
-        sec1_p1 = parsed.get("sec1_p1") or "毎日使うものだからこそ、ちょっとした使いづらさが蓄積すると大きなストレスになります。"
-        sec1_p2 = parsed.get("sec1_p2") or f"この『{clean_name}』は、使う人のリアルなニーズを丁寧に汲み取って設計されており、確かな違いを感じられます。"
-        sec1_p3 = parsed.get("sec1_p3") or "手に取った瞬間にわかる丁寧な仕上がりと実用性の高さは、日々の生活を確実に豊かにしてくれます。"
-        cta_text_2 = parsed.get("cta_text_2") or "最新の価格・バリエーションを確認する"
-
-        sec2_h3 = parsed.get("sec2_h3") or "🌿 毎日心地よく使える安心設計と高い耐久性"
-        sec2_p1 = parsed.get("sec2_p1") or "使い勝手はもちろん、長く愛用できるよう素材や細部のディテールまで妥協なく仕上げられています。"
-        sec2_p2 = parsed.get("sec2_p2") or "暮らしの中に自然と溶け込むスマートな佇まいで、どんなシーンでも頼もしいパートナーとなってくれます。"
-
-        summary_lead = parsed.get("summary_lead") or f"日々の暮らしをより豊かに変える『{clean_name}』"
-        summary_body = parsed.get("summary_body") or "毎日のモチベーションを高めてくれる心強いアイテム。気になっている方は、ぜひ在庫のあるうちにチェックしてみてください。"
-        cta_text_3 = parsed.get("cta_text_3") or "在庫状況と詳細をチェックする"
-
-        # 最下部おすすめメディアCTAリンク（クラカジ / 旅宿クラウド / 相互リンク等）
-        ext_target = find_best_external_link(name, desc, current_site="mono-choice")
-        ext_link_html = generate_external_link_html(ext_target)
-
-        # 確実に実在するYahoo画像【3枚のみ】を配置（HTMLコメントは完全排除）
-        html = f"""<div style="font-family: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; line-height: 2.0; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #fcfcfd; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
-
-    <p style="font-size: 0.82em; color: #64748b; margin: 0 0 16px 0;">※PR：本記事はアフィリエイトプログラムを利用して商品を紹介しています。</p>
-
-    <div style="background-color: #f3f0f8; border-left: 6px solid #6c5ce7; padding: 25px 20px; border-radius: 6px; margin-bottom: 35px;">
-        <p style="font-size: 1.15em; font-weight: bold; color: #4834d4; margin-top: 0; margin-bottom: 10px;">{hook_p1}</p>
-        <p style="font-size: 1.05em; margin-bottom: 10px;">{hook_p2}</p>
-        <p style="font-size: 1.05em; margin-bottom: 0;">{hook_p3}</p>
-    </div>
-
-    <div style="text-align: center; margin-bottom: 25px;">
-        <a href="{yahoo_url}" target="_blank" rel="noopener noreferrer">
-            <img src="{img1}" alt="{clean_name}" style="max-width: 90%; height: auto; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.06);">
-        </a>
-    </div>
-
-    {build_cta_buttons(cta_text_1)}
-
-    <h2 style="font-size: 1.5em; color: #2d3436; border-bottom: 2px solid #6c5ce7; padding-bottom: 10px; margin-bottom: 25px;">{sec1_h2}</h2>
-    <p>{sec1_p1}</p>
-    <p>{sec1_p2}</p>
-
-    <div style="text-align: center; margin: 35px 0;">
-        <a href="{yahoo_url}" target="_blank" rel="noopener noreferrer">
-            <img src="{img2}" alt="{clean_name} 特徴" style="max-width: 90%; height: auto; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
-        </a>
-    </div>
-
-    <p>{sec1_p3}</p>
-
-    {build_cta_buttons(cta_text_2)}
-
-    <h3 style="font-size: 1.3em; color: #4834d4; margin-top: 45px; margin-bottom: 20px;">{sec2_h3}</h3>
-    <p>{sec2_p1}</p>
-
-    <div style="text-align: center; margin: 35px 0;">
-        <a href="{yahoo_url}" target="_blank" rel="noopener noreferrer">
-            <img src="{img3}" alt="{clean_name} ディテール" style="max-width: 90%; height: auto; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
-        </a>
-    </div>
-
-    <p>{sec2_p2}</p>
-
-    <div style="background-color: #f8f9fa; padding: 30px; border-radius: 8px; margin-top: 50px; margin-bottom: 40px; border: 1px solid #dcdde1; text-align: center;">
-        <p style="font-size: 1.15em; font-weight: bold; color: #2f3542; margin-bottom: 15px;">
-            {summary_lead}
-        </p>
-        <p style="margin-bottom: 0; font-size: 0.95em; color: #747d8c;">{summary_body}</p>
-    </div>
-
-    {build_cta_buttons(cta_text_3)}
-
-    {ext_link_html}
-
-</div>"""
-
-        return title, html
+    def generate_article(self, item, placeholder_affiliate_url=""):
+        import html as _html, re as _re
+        from urllib.parse import quote as _quote
+        from quality_rules import category_for_title, extract_brand
+        name = item.get("clean_name") or item.get("name", "")
+        price_val = int(_re.sub(r"[^0-9]", "", str(item.get("price") or 0)) or 0)
+        price_label = f"{price_val:,}円" if price_val else ""
+        brand = extract_brand(name)
+        cat = category_for_title(name)
+        img = ""
+        if item.get("images"):
+            img = item["images"][0]
+        img = img or item.get("image_url") or item.get("image") or ""
+        yahoo_url = placeholder_affiliate_url or item.get("url") or ""
+        amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(name[:60]) + "&tag=mattan0290c-22"
+        prompt = f"""暮らしの商品レビュー記事の素材をJSONだけで出力してください。商品名:{name} 価格:{price_label} カテゴリー:{cat} 説明:{(item.get('description') or '')[:600]}
+    ルール:titleは価格・日付なし独自キャッチコピー(悩み/変化/意外性、煽り禁止)。型番は世代で性能が変わる電子機器のみ、取得日は書かない。meritsは性能が良いと何が嬉しいか3つ。demerits2つ。faqは実際の質問と回答3組。捏造禁止。
+    JSONキー:title,hook,merits,demerits,faq,summary"""
+        data = {}
+        try:
+            text = self._call_gemini(prompt)
+            if text:
+                data = self._parse_llm_json(text) or {}
+        except Exception as e:
+            print(f"formatter LLM error: {e}")
+        if not data.get("hook"):
+            data = {"title": "", "hook": f"{cat}を探していて性能と価格のバランスで迷っている人に向いている一方、設置条件が合わない人には向いていない商品です。",
+                    "merits": ["毎日の使い勝手がラクになる性能面の工夫がある", "扱いがシンプルで初めてでも迷いにくい", "価格に対して長く使いやすいバランス"],
+                    "demerits": ["設置や保管にはスペースが必要", "条件によっては合わない場合がある"],
+                    "faq": [{"q": "送料はかかりますか？", "a": f"表示価格は{price_label}です。送料は販売ページの条件で変わるため注文前に合計を確認してください。"},
+                            {"q": "保証や返品は？", "a": "条件は販売店ごとに異なります。注文前に保証期間と返品条件を確認してください。"},
+                            {"q": "サイズが合うか心配です", "a": "設置場所を測って商品サイズと比べてから注文するのが確実です。"}],
+                    "summary": "画像・価格・性能の3点が自分の使い方に合うなら有力な候補です。デメリットも含めて検討してみてください。"}
+        title = (data.get("title") or "").strip()
+        if not title or _re.search(r"[0-9,]+円", title) or len(title) < 12:
+            from article_generator import ArticleGenerator
+            title = ArticleGenerator().generate_title({"title": name, "category": cat})
+        item["generated_title"] = title
+        item["category"] = cat
+        def esc(s): return _html.escape(str(s or ""))
+        def cta(url, label):
+            return f'<div style="text-align:center;margin:24px 0;"><a href="{esc(url)}" target="_blank" rel="nofollow sponsored noopener" style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{label}</a></div>' if url else ""
+        parts = ['<p style="font-size:0.85em;color:#666;">PR</p>']
+        if img:
+            parts.append(f'<p style="text-align:center;"><img src="{esc(img)}" alt="{esc(name[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>')
+        parts.append(f'<div style="background:#fff8e1;border:2px solid #f0c040;border-radius:8px;padding:16px;margin:16px 0;text-align:center;"><div style="font-weight:bold;">{esc(name[:80])}</div>' + (f'<div style="color:#666;">{esc(brand)}</div>' if brand else "") + f'<div style="font-size:1.6em;font-weight:bold;color:#bf0000;">{esc(price_label)}</div></div>')
+        parts.append(f"<h2>結論：向いている人・向いていない人</h2><p>{esc(data.get('hook'))}</p>")
+        parts.append("<h2>性能・使い勝手：何が嬉しいのか</h2><ul>" + "".join(f"<li>{esc(m)}</li>" for m in (data.get('merits') or []) if m) + "</ul>")
+        parts.append(cta(yahoo_url, "Yahoo!ショッピングでチェックする"))
+        parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in (data.get('demerits') or []) if d) + "</ul>")
+        parts.append(cta(amazon_url, "Amazonでチェックする"))
+        faq_html = "<h2>よくある質問（FAQ）</h2>"
+        for i, qa in enumerate((data.get('faq') or [])[:3], 1):
+            if isinstance(qa, dict):
+                faq_html += f"<h3>Q{i}. {esc(qa.get('q'))}</h3><p>A{i}. {esc(qa.get('a'))}</p>"
+        parts.append(faq_html)
+        parts.append(f"<h2>まとめ</h2><p>{esc(data.get('summary'))}</p>")
+        parts.append(cta(yahoo_url, "Yahoo!ショッピングでチェックする"))
+        return title, "\n".join(p for p in parts if p)
