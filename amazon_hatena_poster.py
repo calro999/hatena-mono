@@ -248,6 +248,9 @@ def main():
             recent_entries=recent_entries,
             fetched_date=fetched_date,
         )
+        if target_item.get("rakuten_url") and target_item["rakuten_url"] not in article_content:
+            r_cta = f'<div style="text-align:center;margin:24px 0;"><a href="{target_item["rakuten_url"]}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#bf0000;color:#fff;font-weight:bold;padding:12px 28px;border-radius:6px;text-decoration:none;">楽天市場で詳細を見る（{target_item.get("price", "")}）</a></div>'
+            article_content = article_content + "\n" + r_cta
 
         passed, val_errors = article_gen.validate_article(
             title=title,
