@@ -22,7 +22,7 @@ jobs:
           import pathlib, re
           p = pathlib.Path('hatena_api.py'); s = p.read_text(encoding='utf-8')
           if 'record_post(_slot)' not in s:
-              s, n = re.subn(r"(?m)^(\s*)print\(f?[\"']Entry posted", r"\1daily_limit.record_post(_slot)\n\1print('Entry posted", s, count=1)
+              s, n = re.subn(r"(?m)^(\s*)print\(f?([\"'])Entry posted", r"\1daily_limit.record_post(_slot)\n\1print(\2Entry posted", s, count=1)
               print('record inserted', n)
           s = s.replace("print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return None", "print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return False")
           p.write_text(s, encoding='utf-8')
