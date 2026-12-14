@@ -17,3 +17,17 @@ if '体験談っぽい表現' not in s:
     open('quality_rules.py','w',encoding='utf-8').write(s)
     print('experience gate added')
 print('FIX23 DONE')
+for f in ['repair_hatena2.py','draft_poster.py']:
+    t=open(f,encoding='utf-8').read()
+    if 'POST_INTERVAL' not in t:
+        if 'import time' not in t:
+            t='import time\n'+t
+        out=[]
+        for ln in t.splitlines():
+            out.append(ln)
+            if 'post_entry(' in ln and 'def ' not in ln:
+                ind=ln[:len(ln)-len(ln.lstrip())]
+                out.append(ind+'print("POST_INTERVAL wait 600s")')
+                out.append(ind+'time.sleep(600)')
+        open(f,'w',encoding='utf-8').write(chr(10).join(out)+chr(10))
+        print(f,'post interval patched')
