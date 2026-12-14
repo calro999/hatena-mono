@@ -13,7 +13,7 @@ jobs:
           python-version: '3.11'
       - name: Apply patches
         run: |
-          python fix12.py
+          python fix13.py
           python -m py_compile repair_hatena2.py article_generator.py amazon_hatena_poster.py quality_rules.py
           echo COMPILE_OK
       - name: Commit
@@ -22,5 +22,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -- .github/workflows || true
           git add -A
-          git diff --cached --quiet || git commit -m "Apply fix12 title quote gate"
+          git diff --cached --quiet || git commit -m "Apply fix13 repair final check"
           git push
