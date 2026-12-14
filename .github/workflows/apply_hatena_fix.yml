@@ -13,7 +13,7 @@ jobs:
           python-version: '3.11'
       - name: Apply patches
         run: |
-          python fix5.py
+          python fix6.py
           python -m py_compile quality_rules.py article_generator.py amazon_hatena_poster.py article_formatter.py draft_poster.py repair_hatena2.py
           echo COMPILE_OK
       - name: Commit
@@ -23,5 +23,5 @@ jobs:
           git checkout -- .github/workflows || true
           git add -A
           git diff --cached --stat
-          git diff --cached --quiet || git commit -m "fix5: corrected poster/formatter/draft patch"
+          git diff --cached --quiet || git commit -m "fix6: corrected poster/formatter/draft patch"
           git push
