@@ -14,7 +14,7 @@ def main():
  api=RakutenAPI();gen=ArticleGenerator();results=[];titles=[];attempts=[]
  for kw in KEYWORDS:
   if len(results)>=n: break
-  items=api.search_items(kw);print(f"[RakutenAPI] keyword={kw} items={len(items)} prices={[i.get('price') for i in items[:5]]} keys={sorted(items[0].keys()) if items else []}",flush=True)
+  items=api.search_items(kw);print(f"[RakutenAPI] keyword={kw} items={len(items)} prices={[i.get('price') for i in items[:5]]}",flush=True)
   for it in items:
    if len(results)>=n or len(attempts)>=15: break
    price=parse_price(pick(it,"price","itemPrice"));name=pick(it,"name","itemName","title")
@@ -23,11 +23,11 @@ def main():
    if price<=0 or not image or not url or not name: continue
    cat=category_for_title(name)
    target=dict(it);target.update({"name":name,"title":name,"price":price,"image_url":image,"url":url,"caption":pick(it,"caption","features","itemCaption")})
-   art=gen.generate_review_article(target,keyword=kw,category=cat,image_url=image)
-   if isinstance(art,dict) and art.get("llm_failed"):
-    attempts.append({"keyword":kw,"product_name":name,"price":price,"errors":["llm_failed"]});print("[SKIP] llm_failed",flush=True);continue
-   title=art.get("title") if isinstance(art,dict) else ""
-   html=art.get("html") if isinstance(art,dict) else str(art)
+   html=gen.generate_review_article(target,keyword=kw,category=cat,image_url=image)
+   if isinstance(html,dict): html=html.get("html","")
+   title=target.get("generated_title","")
+   if target.get("llm_failed"):
+    attempts.append({"keyword":kw,"product_name":name,"price":price,"title":title,"errors":["llm_failed"]});print("[SKIP] llm_failed",flush=True);continue
    errors=validate_quality(title,html,[cat],titles,expected_price=price)
    attempts.append({"keyword":kw,"product_name":name,"price":price,"title":title,"category":cat,"errors":errors})
    print(f"[ATTEMPT] title={title} price={price} category={cat} errors={errors}",flush=True)
