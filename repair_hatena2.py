@@ -16,7 +16,7 @@ NS = {"atom": "http://www.w3.org/2005/Atom", "app": "http://www.w3.org/2007/app"
 JST = timezone(timedelta(hours=9))
 TODAY = datetime.now(JST).strftime("%Y-%m-%d")
 MODE = os.environ.get("MODE", "audit")
-RAKUTEN_API_URL = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601"
+RAKUTEN_API_URL = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260401"
 
 def make_api():
     return HatenaAPI(os.environ["HATENA_ID"], os.environ["HATENA_BLOG_ID"], os.environ["HATENA_API_KEY"])
@@ -92,7 +92,8 @@ def fetch_items(keyword):
     params = {"applicationId": os.environ.get("RAKUTEN_APP_ID"), "accessKey": os.environ.get("RAKUTEN_ACCESS_KEY"),
               "affiliateId": os.environ.get("RAKUTEN_AFFILIATE_ID"), "keyword": keyword, "hits": 30,
               "format": "json", "formatVersion": 2, "sort": "-reviewCount", "imageFlag": 1}
-    r = requests.get(RAKUTEN_API_URL, params=params, timeout=20)
+    headers = {"Authorization": "Bearer " + os.getenv("RAKUTEN_ACCESS_KEY", ""), "Origin": "https://mono-repo.hatenablog.jp", "Referer": "https://mono-repo.hatenablog.jp/"}
+    r = requests.get(RAKUTEN_API_URL, params=params, headers=headers, timeout=20)
     if r.status_code != 200:
         print(f"楽天APIエラー {r.status_code} {r.text[:200]}"); return []
     out = []
