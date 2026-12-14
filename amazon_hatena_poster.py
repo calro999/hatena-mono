@@ -83,6 +83,7 @@ def main():
     rakuten_client = RakutenAPI()
     items = []
     for kw in [search_keywords, "家電 人気", "デスク 便利グッズ", "キッチン 便利"]:
+        time.sleep(1.5)
         raw_items = rakuten_client.search_items(keyword=kw, hits=15)
         for it in raw_items:
             name = it.get("itemName", "")
