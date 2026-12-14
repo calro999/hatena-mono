@@ -37,20 +37,27 @@ jobs:
           api_key = os.environ["HATENA_API_KEY"].strip()
           targets = [u.strip() for u in os.environ["TARGET_URLS"].split(",") if u.strip()]
 
-          r = requests.get(f"https://blog.hatena.ne.jp/{hatena_id}/{blog_id}/atom/entry", auth=(hatena_id, api_key), timeout=15)
-          r.raise_for_status()
-          root = ET.fromstring(r.text)
-          ns = {"atom": "http://www.w3.org/2005/Atom"}
-
-          for entry in root.findall("atom:entry", ns):
-              alt_url = ""
-              edit_url = ""
-              for link in entry.findall("atom:link", ns):
-                  if link.attrib.get("rel") == "alternate":
-                      alt_url = link.attrib.get("href", "")
-                  elif link.attrib.get("rel") == "edit":
-                      edit_url = link.attrib.get("href", "")
-              if alt_url in targets and edit_url:
-                  del_res = requests.delete(edit_url, auth=(hatena_id, api_key), timeout=15)
-                  print(f"DELETE {alt_url} -> {del_res.status_code}")
+          next_url = f"https://blog.hatena.ne.jp/{hatena_id}/{blog_id}/atom/entry"
+          for _ in range(5):
+              if not next_url:
+                  break
+              r = requests.get(next_url, auth=(hatena_id, api_key), timeout=15)
+              r.raise_for_status()
+              root = ET.fromstring(r.text)
+              ns = {"atom": "http://www.w3.org/2005/Atom"}
+              next_url = ""
+              for link in root.findall("atom:link", ns):
+                  if link.attrib.get("rel") == "next":
+                      next_url = link.attrib.get("href", "")
+              for entry in root.findall("atom:entry", ns):
+                  alt_url = ""
+                  edit_url = ""
+                  for link in entry.findall("atom:link", ns):
+                      if link.attrib.get("rel") == "alternate":
+                          alt_url = link.attrib.get("href", "")
+                      elif link.attrib.get("rel") == "edit":
+                          edit_url = link.attrib.get("href", "")
+                  if alt_url in targets and edit_url:
+                      del_res = requests.delete(edit_url, auth=(hatena_id, api_key), timeout=15)
+                      print(f"DELETE {alt_url} -> {del_res.status_code}")
           EOF
