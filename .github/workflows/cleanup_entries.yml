@@ -32,9 +32,9 @@ jobs:
           python3 - << 'EOF'
           import os, requests, xml.etree.ElementTree as ET
 
-          hatena_id = os.environ["HATENA_ID"]
-          blog_id = os.environ["HATENA_BLOG_ID"]
-          api_key = os.environ["HATENA_API_KEY"]
+          hatena_id = os.environ["HATENA_ID"].strip()
+          blog_id = os.environ["HATENA_BLOG_ID"].strip().replace("https://", "").replace("http://", "").rstrip("/")
+          api_key = os.environ["HATENA_API_KEY"].strip()
           targets = [u.strip() for u in os.environ["TARGET_URLS"].split(",") if u.strip()]
 
           r = requests.get(f"https://blog.hatena.ne.jp/{hatena_id}/{blog_id}/atom/entry", auth=(hatena_id, api_key), timeout=15)
