@@ -13,7 +13,7 @@ jobs:
           python-version: '3.11'
       - name: Apply patches
         run: |
-          python fix15.py
+          python fix17.py
           python fix16.py
           python -c "import daily_limit; assert daily_limit.LIMITS == {'rakuten_main': 12, 'amazon_search_sub': 3, 'yahoo_draft': 5}, daily_limit.LIMITS; print('LIMITS_OK', daily_limit.LIMITS)"
           python -c "s=open('article_generator.py',encoding='utf-8').read().lower(); assert 'groq' not in s and 'openrouter' not in s and 'pollinations' not in s; print('GEMINI_ONLY_OK')"
