@@ -382,7 +382,7 @@ class ArticleGenerator:
                 errors.append(f"必須セクション({required_sec})が欠落しています")
 
         # 5. CTAは3箇所以下、文言に価格/確認内容がある
-        cta_links = re.findall(r'<a[^>]+amazon\.co\.jp[^>]*>(.*?)</a>', html_content, flags=re.DOTALL)
+        cta_links = re.findall(r'<a[^>]+(?:amazon\.co\.jp|rakuten\.co\.jp)[^>]*>(.*?)</a>', html_content, flags=re.DOTALL)
         if len(cta_links) == 0 or len(cta_links) > 3:
             errors.append(f"CTA数が不正です（{len(cta_links)}箇所）")
         for c_text in cta_links:
