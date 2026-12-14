@@ -146,7 +146,7 @@ class ArticleGenerator:
         amazon_url = product.get("amazon_url") or ""
         if amazon_url and "amazon.co.jp" not in amazon_url:
             amazon_url = ""
-        if mode == "amazon" and not amazon_url:
+        if not amazon_url:
             q = _re.sub(r"【[^】]*】", "", title_raw)[:60]
             amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(q) + "&tag=mattan0290c-22"
         cta_url=product.get("url") or product.get("affiliateUrl") or ""
@@ -240,10 +240,12 @@ class ArticleGenerator:
         spec_rows.append(("価格", price_label))
         faq = data.get('faq') or data.get('faqs') or []
         def cta(kind="rakuten"):
-            if not cta_url:
+            _url = amazon_url if kind == "amazon" else (rakuten_url or cta_url)
+            _label = "Amazonでも同じ商品を探す" if kind == "amazon" else cta_label
+            if not _url:
                 return ""
-            return (f'<div style="text-align:center;margin:24px 0;">'
-                    f'<a href="{esc(cta_url)}" target="_blank" rel="nofollow sponsored noopener" '
+            return ('<div style="text-align:center;margin:24px 0;">'
+                    f'<a href="{esc(_url)}" target="_blank" rel="nofollow sponsored noopener" '
                     f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></div>')
         parts = []
         parts.append('<p style="font-size:0.85em;color:#666;">PR</p>')
