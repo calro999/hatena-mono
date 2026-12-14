@@ -23,7 +23,7 @@ def main():
    if price<=0 or not image or not url or not name: continue
    cat=category_for_title(name)
    target=dict(it);target.update({"name":name,"title":name,"price":price,"image_url":image,"url":url,"caption":pick(it,"caption","features","itemCaption")})
-   art=gen.generate_review_article(target,image_url=image,affiliate_url=url,category=cat,cta_mode="rakuten",existing_titles=titles)
+   art=gen.generate_review_article(target,keyword=kw,category=cat,image_url=image)
    if isinstance(art,dict) and art.get("llm_failed"):
     attempts.append({"keyword":kw,"product_name":name,"price":price,"errors":["llm_failed"]});print("[SKIP] llm_failed",flush=True);continue
    title=art.get("title") if isinstance(art,dict) else ""
