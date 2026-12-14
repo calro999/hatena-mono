@@ -149,8 +149,8 @@ class ArticleGenerator:
         if mode == "amazon" and not amazon_url:
             q = _re.sub(r"【[^】]*】", "", title_raw)[:60]
             amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(q) + "&tag=mattan0290c-22"
-        cta_url=amazon_search_url if kind=="amazon" else affiliate_url
-        cta_label="Amazonでも同じ商品を探す" if kind=="amazon" else "楽天市場で価格と在庫を見る"
+        cta_url=affiliate_url
+        cta_label="楽天市場で価格と在庫を見る"
         img = product.get("image_url") or ""
         feats = product.get("features") or []
         if isinstance(feats, str):
@@ -244,7 +244,7 @@ class ArticleGenerator:
                 return ""
             return (f'<div style="text-align:center;margin:24px 0;">'
                     f'<a href="{esc(cta_url)}" target="_blank" rel="nofollow sponsored noopener" '
-                    f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{cta_label}</a></div>')
+                    f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></div>')
         parts = []
         parts.append('<p style="font-size:0.85em;color:#666;">PR</p>')
         if img:
