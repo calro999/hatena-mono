@@ -70,19 +70,77 @@ def main():
     recent_titles = hatena_client.get_recent_titles()
     recent_titles_str = " ".join(recent_titles).lower()
 
-    # 2. Fetch Items from Amazon
-    print(f"Fetching hot items from Amazon for keywords: '{search_keywords}'...")
-    amazon_client = AmazonPAAPI(
-        access_key=amz_access_key,
-        secret_key=amz_secret_key,
-        associate_tag=amz_associate_tag,
-        host=amz_host,
-        region=amz_region
-    )
-    
-    items = amazon_client.search_items(keywords=search_keywords, item_count=10)
+    # 2. Fetch Items directly from Rakuten Ichiba API (Main)
+    print(f"Fetching items directly from Rakuten API for keywords: '{search_keywords}'...")
+    app_id = os.environ.get("RAKUTEN_APP_ID", "").strip()
+    aff_id = os.environ.get("RAKUTEN_AFFILIATE_ID", "").strip()
+    items = []
+    if app_id:
+        import requests as _req
+        import urllib.parse as _up
+        params = {
+            "applicationId": app_id,
+            "keyword": search_keywords,
+            "hits": 10,
+            "format": "json",
+            "sort": "standard",
+        }
+        if aff_id:
+            params["affiliateId"] = aff_id
+        try:
+            r = _req.get("https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601", params=params, timeout=15)
+            if r.status_code == 200:
+                for entry in r.json().get("Items", []):
+                    it = entry.get("Item", {})
+                    name = it.get("itemName", "").strip()
+                    price_val = it.get("itemPrice")
+                    r_url = it.get("affiliateUrl") or it.get("itemUrl") or ""
+                    imgs = it.get("mediumImageUrls") or []
+                    r_img = imgs[0].get("imageUrl", "").replace("?_ex=128x128", "") if imgs else ""
+                    caption = it.get("itemCaption", "")
+                    shop = it.get("shopName", "")
+                    if not name or not price_val or not r_url:
+                        continue
+                    # 楽天商品名からブランド・型番を抽出（先頭語と英数字型番）
+                    tokens = name.split()
+                    brand = tokens[0] if tokens else ""
+                    import re as _re
+                    m_match = _re.search(r'\b[A-Za-z0-9\-]{4,}\b', name)
+                    model = m_match.group(0) if m_match else brand
+                    amz_q = _up.quote(f"{brand} {model}".strip())
+                    amz_url = f"https://www.amazon.co.jp/s?k={amz_q}&tag={amz_associate_tag}"
+                    items.append({
+                        "title": name,
+                        "clean_title": name[:45],
+                        "brand": brand,
+                        "model": model,
+                        "price": f"{int(price_val):,}円",
+                        "url": amz_url,
+                        "rakuten_url": r_url,
+                        "image_url": r_img,
+                        "category": search_keywords.split()[0],
+                        "features": [
+                            f"ショップ: {shop}" if shop else "楽天市場正規取扱店",
+                            f"価格: {int(price_val):,}円",
+                            caption[:120].replace("\n", " ") if caption else name,
+                        ],
+                    })
+        except Exception as e:
+            print(f"Rakuten API error: {e}")
+
     if not items:
-        print("Error: No items fetched from Amazon. Exiting.")
+        print("Fallback: Fetching items via AmazonPAAPI...")
+        amazon_client = AmazonPAAPI(
+            access_key=amz_access_key,
+            secret_key=amz_secret_key,
+            associate_tag=amz_associate_tag,
+            host=amz_host,
+            region=amz_region
+        )
+        items = amazon_client.search_items(keywords=search_keywords, item_count=10)
+
+    if not items:
+        print("Error: No items fetched. Exiting.")
         sys.exit(1)
         
     print(f"Successfully fetched {len(items)} items. Checking for duplicates and required data...")
