@@ -149,7 +149,7 @@ class ArticleGenerator:
         if mode == "amazon" and not amazon_url:
             q = _re.sub(r"【[^】]*】", "", title_raw)[:60]
             amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(q) + "&tag=mattan0290c-22"
-        cta_url=affiliate_url
+        cta_url=product.get("url") or product.get("affiliateUrl") or ""
         cta_label="楽天市場で価格と在庫を見る"
         img = product.get("image_url") or ""
         feats = product.get("features") or []
