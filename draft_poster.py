@@ -2,7 +2,7 @@ import os
 import sys
 import random
 import time
-POST_INTERVAL_SEC = 600
+POST_INTERVAL_SEC = 1800  # minimum; actual wait is 30min+ jitter in daily_limit
 from typing import Set
 from yahoo_researcher import YahooResearcher
 from article_formatter import DraftArticleFormatter
@@ -110,8 +110,7 @@ def main():
             print(f"Error generating draft {draft_idx + 1}: {e}")
 
         if draft_idx < num_drafts - 1:
-            time.sleep(POST_INTERVAL_SEC)
-
+            pass  # interval enforced by daily_limit guard (30min+ jitter)
     print(f"\n=== Draft Generation Finished: {successful_drafts}/{num_drafts} drafts created ===")
     if successful_drafts == 0:
         sys.exit(1)

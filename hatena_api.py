@@ -1,3 +1,4 @@
+import daily_limit
 import base64
 import os
 import urllib.request
@@ -105,6 +106,10 @@ class HatenaAPI:
             return None
 
     def post_entry(self, title: str, html_content: str, is_draft: bool = False, categories: Optional[List[str]] = None) -> bool:
+        _slot = 'yahoo_draft' if is_draft else 'rakuten_main'
+        if not daily_limit.wait_until_allowed(_slot):
+            print('[GUARD] post_entry aborted by daily MAX', _slot)
+            return False
         """Posts an entry to Hatena Blog using AtomPub API."""
         if not self.hatena_id or not self.blog_id or not self.api_key or self.hatena_id.startswith("DUMMY"):
             print("Hatena API: Credentials not set or dummy mode. Skipping post.")
@@ -154,6 +159,7 @@ class HatenaAPI:
             print(f"Posting entry to Hatena Blog ({self.blog_id})...")
             with urllib.request.urlopen(req) as response:
                 if response.status in (201, 200):
+                    daily_limit.record_post(_slot)
                     print("Entry posted successfully via AtomPub API!")
                     return True
                 else:

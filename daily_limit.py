@@ -1,80 +1,75 @@
-import json
-import os
-import re
-import urllib.request
-from datetime import datetime, timedelta, timezone
 
+import json, os, random, time
+from datetime import datetime, timezone, timedelta
 JST = timezone(timedelta(hours=9))
-DAILY_FILE = "daily_posts.json"
+STATE = "daily_posts.json"
+LIMITS = {"rakuten_main": int(os.environ.get("HATENA_DAILY_MAX_POSTS", "15")), "amazon_main": 0, "yahoo_draft": int(os.environ.get("YAHOO_DAILY_MAX_DRAFTS", "5"))}
+DAILY_LIMITS = LIMITS
+MIN_POST_INTERVAL_SEC = int(os.environ.get("MIN_POST_INTERVAL_SEC", "1800"))
+POST_JITTER_MAX_SEC = int(os.environ.get("POST_JITTER_MAX_SEC", "600"))
 
-LIMITS = {
-    "rakuten_main": 15,
-    "amazon_search_sub": 0,
-    "yahoo_draft": 5,
-}
-
-
-def _today_jst() -> str:
+def _today():
     return datetime.now(JST).strftime("%Y-%m-%d")
 
+def _zero():
+    return {k: 0 for k in LIMITS}
 
-def _count_actual_public_today() -> int:
-    """実際の公開アーカイブから本日の公開記事数を数える。"""
-    date_path = datetime.now(JST).strftime("%Y/%m/%d")
+def load_counts():
+    data = {"date": _today(), "counts": _zero(), "last_post_at": None}
     try:
-        html = urllib.request.urlopen(
-            f"https://mono-repo.hatenablog.jp/archive/{date_path}", timeout=10
-        ).read().decode("utf-8", errors="ignore")
-        entries = re.findall(r'<a[^>]*class="entry-title-link"[^>]*href="([^"]+)"', html)
-        return len(entries)
+        with open(STATE, encoding="utf-8") as f:
+            old = json.load(f)
+        if isinstance(old, dict):
+            data["last_post_at"] = old.get("last_post_at")
+            if old.get("date") == _today() and isinstance(old.get("counts"), dict):
+                for k in LIMITS:
+                    data["counts"][k] = int(old["counts"].get(k, 0) or 0)
     except Exception:
-        return -1
-
-
-def load_daily_counts() -> dict:
-    today = _today_jst()
-    data = {"date": today, "rakuten_main": 0, "amazon_search_sub": 0, "yahoo_draft": 0}
-    if os.path.exists(DAILY_FILE):
-        try:
-            with open(DAILY_FILE, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
-            if loaded.get("date") == today:
-                data = loaded
-        except Exception:
-            pass
-    actual_pub = _count_actual_public_today()
-    if actual_pub >= 0:
-        total_pub_limit = LIMITS["rakuten_main"] + LIMITS["amazon_search_sub"]
-        data["rakuten_main"] = min(actual_pub, LIMITS["rakuten_main"])
-        data["amazon_search_sub"] = min(LIMITS["amazon_search_sub"], max(0, actual_pub - LIMITS["rakuten_main"]))
+        pass
     return data
 
-
-def save_daily_counts(data: dict) -> None:
-    with open(DAILY_FILE, "w", encoding="utf-8") as f:
+def save_counts(data):
+    with open(STATE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    return data
 
-
-def get_next_public_slot() -> str | None:
-    """公開枠（rakuten_main: 9, amazon_search_sub: 3）の次のスロットを返す。満枠なら None。"""
-    data = load_daily_counts()
-    r_cnt = data.get("rakuten_main", 0)
-    a_cnt = data.get("amazon_search_sub", 0)
-    if r_cnt < LIMITS["rakuten_main"]:
+def get_next_public_slot():
+    c = load_counts()["counts"]
+    if c.get("rakuten_main", 0) < LIMITS["rakuten_main"]:
         return "rakuten_main"
-    if a_cnt < LIMITS["amazon_search_sub"]:
-        return "amazon_search_sub"
     return None
 
+def remaining(slot):
+    return max(0, LIMITS.get(slot, 0) - load_counts()["counts"].get(slot, 0))
 
-def can_create_yahoo_draft() -> int:
-    """本日作成可能な Yahoo 下書き残数を返す。"""
-    data = load_daily_counts()
-    return max(0, LIMITS["yahoo_draft"] - data.get("yahoo_draft", 0))
+def can_post_slot(slot):
+    return remaining(slot) > 0
 
+def wait_until_allowed(slot):
+    data = load_counts()
+    print(f"[GUARD] date={data['date']} slot={slot} count={data['counts'].get(slot,0)}/{LIMITS.get(slot,0)} counts={data['counts']}")
+    if data["counts"].get(slot, 0) >= LIMITS.get(slot, 0):
+        print("[GUARD] daily MAX reached for", slot)
+        return False
+    last = data.get("last_post_at")
+    if last:
+        target = float(last) + MIN_POST_INTERVAL_SEC + random.randint(0, POST_JITTER_MAX_SEC)
+        wait = target - time.time()
+        if wait > 0:
+            print(f"[GUARD] interval wait {int(wait)}s (30min+ jitter)")
+            time.sleep(wait)
+        if load_counts()["counts"].get(slot, 0) >= LIMITS.get(slot, 0):
+            return False
+    return True
 
-def increment_count(slot: str, amount: int = 1) -> dict:
-    data = load_daily_counts()
-    data[slot] = data.get(slot, 0) + amount
-    save_daily_counts(data)
+def record_post(slot):
+    data = load_counts()
+    data["counts"][slot] = int(data["counts"].get(slot, 0)) + 1
+    data["last_post_at"] = time.time()
+    data["date"] = _today()
+    save_counts(data)
+    print(f"[GUARD] recorded {slot}={data['counts'][slot]}/{LIMITS.get(slot,0)}")
     return data
+
+def increment_count(slot):
+    return record_post(slot)

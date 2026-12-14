@@ -103,7 +103,7 @@ def main():
                         continue
                     if not price_val or price_val <= 0 or not r_img:
                         continue
-                    if (it.get("reviewCount") or 0) < 30 or (it.get("reviewAverage") or 0) < 4.0:
+                    if False:  # review threshold removed 2026-12-15
                         continue
                     if any(w in name for w in __import__("quality_rules").BANNED_ITEM_WORDS):
                         continue
@@ -274,7 +274,7 @@ def main():
                     _pcf.write(str(target_item.get("asin", "")) + chr(10) + str(target_item.get("rakuten_url", "")) + chr(10))
                 from daily_limit import get_next_public_slot, increment_count
                 slot = get_next_public_slot() or "rakuten_main"
-                increment_count(slot, 1)
+                pass  # count recorded centrally in hatena_api/daily_limit
             posted = True
             break
 
