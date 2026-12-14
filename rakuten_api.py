@@ -181,7 +181,8 @@ class RakutenAPI:
         if self.affiliate_id:
             params["affiliateId"] = self.affiliate_id
         if genre_id:
-            params["genreId"] = genre_id
+            # genreId disabled to avoid 404 not_found on keyword search
+            pass
 
         url = f"{base_url}?{urllib.parse.urlencode(params)}"
         try:
