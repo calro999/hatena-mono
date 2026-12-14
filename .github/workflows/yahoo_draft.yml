@@ -1,61 +1,64 @@
 name: Yahoo Draft Article Generator
-
 on:
   schedule:
-    # 毎日 JST 08:17 (UTC 23:17) に1回実行し、Yahoo厳選商品の下書きを3件作成（合計15件/日の内数）
+    # 毎日 JST 08:17 に1回、下書き最大5件/日(JST)。実投稿間隔はdaily_limitが30分+0-10分揺らぎを保証。公開15件とは別枠、合計20件/日
     - cron: '17 23 * * *'
   workflow_dispatch:
     inputs:
       num_drafts:
-        description: '作成する下書き記事件数（デフォルト: 3）'
+        description: '作成する下書き記事件数（最大5、デフォルト5）'
         required: false
         default: '5'
       search_query:
-        description: '検索キーワード（空欄なら人気・売れ筋ワードから自動選定）'
+        description: '検索キーワード（空欄なら自動選定）'
         required: false
         default: ''
-
+env:
+  HATENA_DAILY_MAX_POSTS: '15'
+  YAHOO_DAILY_MAX_DRAFTS: '5'
+  MIN_POST_INTERVAL_SEC: '1800'
+  POST_JITTER_MAX_SEC: '600'
+concurrency:
+  group: hatena-posting
+  cancel-in-progress: false
 jobs:
   generate-draft:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-      with:
-        persist-credentials: true
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-
-    - name: Run Draft Generator
-      env:
-        YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
-        YAHOO_CLIENT_SECRET: ${{ secrets.YAHOO_CLIENT_SECRET }}
-        HATENA_ID: ${{ secrets.HATENA_ID }}
-        HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
-        HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        SEARCH_QUERY: ${{ github.event.inputs.search_query || '' }}
-        NUM_DRAFTS: ${{ github.event.inputs.num_drafts || '5' }}
-        TARGET_GENRE: 'mono'
-      run: |
-        python draft_poster.py
-
-    - name: Commit and push draft cache
-      run: |
-        git config --local user.email "github-actions[bot]@users.noreply.github.com"
-        git config --local user.name "github-actions[bot]"
-        git add draft_cache.txt || true
-        if ! git diff --cached --quiet; then
-          git commit -m "chore: update draft cache [skip ci]"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Generate Yahoo drafts
+        env:
+          RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          HATENA_BLOG_DOMAIN: ${{ secrets.HATENA_BLOG_DOMAIN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NUM_DRAFTS: ${{ inputs.num_drafts || '5' }}
+          SEARCH_QUERY: ${{ inputs.search_query }}
+        run: python draft_poster.py
+      - name: Commit state updates
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add daily_posts.json posted_items.json || true
+          git diff --cached --quiet || git commit -m "chore: update daily count and posted cache [skip ci]"
           git pull --rebase origin main || true
-          git push origin main || true
-        fi
+          git push || true
