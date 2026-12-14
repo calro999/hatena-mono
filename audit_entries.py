@@ -18,7 +18,7 @@ def audit_hatena_today(date_path: str = "2026/12/14"):
         has_merit = ("向く人" in text or "おすすめ" in text)
         has_demerit = ("デメリット" in text or "注意点" in text)
         has_faq = ("FAQ" in text or "よくある質問" in text or "Q." in text or "Q：" in text)
-        ctas = len(re.findall(r'<a[^>]+href=["\']https?://[^"\']+["\'][^>]*>', body))
+        ctas = len(re.findall(r'<a[^>]+href=["\']https?://[^"\']*(?:rakuten\.co\.jp|amazon\.co\.jp|yahoo\.co\.jp)[^"\']*["\'][^>]*>', body))
         results.append({
             "url": url, "imgs": len(imgs), "PR": has_pr, "Price": has_price,
             "Date": has_date, "Merit": has_merit, "Demerit": has_demerit,
