@@ -23,9 +23,9 @@ def make_api():
 
 def fetch_entries(api):
     entries = []
-    url = api.collection_url
+    url = f'https://blog.hatena.ne.jp/{api.hatena_id}/{api.blog_id}/atom/entry'
     for _ in range(5):
-        r = requests.get(url, headers=api._get_headers(), timeout=30)
+        r = requests.get(url, headers=api._get_wsse_headers(), timeout=30)
         print(f"feed GET {r.status_code}")
         if r.status_code != 200:
             print(r.text[:500]); break
@@ -80,7 +80,7 @@ def put_entry(api, entry, title, html, categories, draft):
 {published}
 <app:control><app:draft>{'yes' if draft else 'no'}</app:draft></app:control>
 </entry>"""
-    headers = api._get_headers()
+    headers = api._get_wsse_headers()
     headers["Content-Type"] = "application/atom+xml; charset=utf-8"
     r = requests.put(entry["edit_url"], headers=headers, data=xml.encode("utf-8"), timeout=30)
     print(f"PUT {r.status_code} {entry['url']} -> {title}")
