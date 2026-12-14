@@ -9,7 +9,7 @@ on:
       num_drafts:
         description: '作成する下書き記事件数（デフォルト: 3）'
         required: false
-        default: '3'
+        default: '5'
       search_query:
         description: '検索キーワード（空欄なら人気・売れ筋ワードから自動選定）'
         required: false
