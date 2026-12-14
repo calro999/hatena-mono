@@ -89,7 +89,7 @@ def main():
         try:
             title, article_html = formatter.generate_article(
                 item=target_item,
-                placeholder_affiliate_url=target_item.get("url", "")
+                placeholder_affiliate_url="__YAHOO_AFFILIATE_URL__"
             )
             print(f"Generated Draft Title: {title}")
 
