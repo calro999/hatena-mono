@@ -1,0 +1,24 @@
+name: Audit Hatena Today
+on:
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'YYYY-MM-DD (blank=today JST)'
+        required: false
+        default: ''
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests beautifulsoup4
+      - name: Audit
+        env:
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          TARGET_DATE: ${{ inputs.target_date }}
+        run: python -u audit_entries.py
