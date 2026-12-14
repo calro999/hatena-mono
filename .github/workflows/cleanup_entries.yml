@@ -1,0 +1,56 @@
+name: Cleanup Hatena Entries (Maintenance)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_urls:
+        description: '削除対象の記事URL（カンマ区切り）'
+        required: true
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Delete target entries via AtomPub
+        env:
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          TARGET_URLS: ${{ github.event.inputs.target_urls }}
+        run: |
+          python3 - << 'EOF'
+          import os, requests, xml.etree.ElementTree as ET
+
+          hatena_id = os.environ["HATENA_ID"]
+          blog_id = os.environ["HATENA_BLOG_ID"]
+          api_key = os.environ["HATENA_API_KEY"]
+          targets = [u.strip() for u in os.environ["TARGET_URLS"].split(",") if u.strip()]
+
+          r = requests.get(f"https://blog.hatena.ne.jp/{hatena_id}/{blog_id}/atom/entry", auth=(hatena_id, api_key), timeout=15)
+          r.raise_for_status()
+          root = ET.fromstring(r.text)
+          ns = {"atom": "http://www.w3.org/2005/Atom"}
+
+          for entry in root.findall("atom:entry", ns):
+              alt_url = ""
+              edit_url = ""
+              for link in entry.findall("atom:link", ns):
+                  if link.attrib.get("rel") == "alternate":
+                      alt_url = link.attrib.get("href", "")
+                  elif link.attrib.get("rel") == "edit":
+                      edit_url = link.attrib.get("href", "")
+              if alt_url in targets and edit_url:
+                  del_res = requests.delete(edit_url, auth=(hatena_id, api_key), timeout=15)
+                  print(f"DELETE {alt_url} -> {del_res.status_code}")
+          EOF
