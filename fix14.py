@@ -27,3 +27,4 @@ patch('repair_hatena2.py', [
     ('if ok_pub < 12 or len(dr) < 3 or ok_dr < 3:', 'if ok_pub < 15 or len(dr) < 5 or ok_dr < 5:'),
 ])
 print('fix14 done')
+patch('daily_limit.py', [('if actual_pub >= 12:', 'if actual_pub >= 15:')])
