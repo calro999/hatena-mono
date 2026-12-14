@@ -22,7 +22,7 @@ jobs:
           import pathlib, re
           p = pathlib.Path('hatena_api.py'); s = p.read_text(encoding='utf-8')
           if 'record_post(_slot)' not in s:
-              s, n = re.subn(r"(?m)^(\s*)print\(f\"Entry posted", r"\1daily_limit.record_post(_slot)\n\1print(f\"Entry posted", s, count=1)
+              s, n = re.subn(r"(?m)^(\s*)print\(f?\"Entry posted", r"\1daily_limit.record_post(_slot)\n\1print(\"Entry posted", s, count=1)
               print('record inserted', n)
           s = s.replace("print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return None", "print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return False")
           p.write_text(s, encoding='utf-8')
@@ -37,8 +37,8 @@ jobs:
           assert daily_limit.MIN_POST_INTERVAL_SEC >= 1800
           print('counts', daily_limit.load_counts())
           banned = getattr(quality_rules, '_BANNED_TITLE', [])
-          print('banned sample', [w for w in banned if w in ('私が','変えてから','劇的に')])
           assert '私が' in banned and '変えてから' in banned and '劇的に' in banned
+          print('banned ok')
           PY
           grep -rn "reviewCount.*< *30\|reviewAverage.*< *4" amazon_hatena_poster.py draft_poster.py || echo 'no review thresholds'
           git checkout -- .github/workflows || true
