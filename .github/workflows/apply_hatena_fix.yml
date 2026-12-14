@@ -1,0 +1,28 @@
+name: Apply Hatena Fix
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Apply patches
+        run: |
+          python fix_gen.py
+          python fix_poster.py
+          python -m py_compile quality_rules.py article_generator.py amazon_hatena_poster.py article_formatter.py draft_poster.py repair_hatena.py
+          echo COMPILE_OK
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -- .github/workflows || true
+          git add -A
+          git diff --cached --stat
+          git diff --cached --quiet || git commit -m "fix: title catchcopy/no-price, CTA domain match, allowed categories/genres, review thresholds, front image-price-performance"
+          git push
