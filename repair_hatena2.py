@@ -175,17 +175,17 @@ def main():
         all_titles = [e["title"] for e in pub]
         keep = {}; existing_titles = []
         for idx, e in enumerate(pub[:15]):
-            slot = slots[idx]
+            slot = slots[idx] if idx < len(slots) else 'rakuten'
             errors = validate_quality(e["title"], e["content"], e["categories"], [t for t in all_titles if t != e["title"]])
             cta_ok = ("amazon.co.jp" in e["content"]) if slot == "amazon" else ("rakuten.co.jp" in e["content"] and "Amazonでチェック" not in e["content"])
             if not errors and cta_ok:
                 keep[idx] = e; existing_titles.append(e["title"])
                 print(f"KEEP [{idx}] slot={slot} {e['title']}")
         used = set(); repaired = []
-        for idx in range(15):
+        for idx in range(max(15, len(pub))):
             if idx in keep:
                 continue
-            slot = slots[idx]
+            slot = slots[idx] if idx < len(slots) else 'rakuten'
             got = generate_one(slot, existing_titles, used, seed=idx * 3 + 1)
             if not got:
                 print(f"修正生成失敗 idx={idx} slot={slot}"); continue
