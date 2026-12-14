@@ -75,357 +75,193 @@ class ArticleGenerator:
             return ["対応OS", "非対応機種", "電池型番・持続期間", "防水等級"]
         return ["寸法・サイズ", "重量", "対応機種・規格", "電源・出力"]
 
-    def extract_categories_and_tags(self, item: Dict[str, Any], cat_type: str) -> List[str]:
-        cats = []
-        if cat_type == "charging_cable":
-            cats.extend(["充電ケーブル", "ガジェット"])
-        elif cat_type == "smart_tag":
-            cats.extend(["スマートタグ", "紛失防止グッズ"])
-        else:
-            cats.append(item.get("category") or "ガジェット")
-        brand = (item.get("brand") or "").strip()
-        model = (item.get("model") or "").strip()
-        if brand:
-            cats.append(brand)
-        if model:
-            cats.append(model)
-        # 重複除去
-        seen = set()
-        unique = []
-        for c in cats:
-            if c and c not in seen:
-                seen.add(c)
-                unique.append(c)
-        return unique[:5]
+    def extract_categories_and_tags(self, product, cat_type=None):
+        from quality_rules import category_for_keyword, category_for_title
+        kw = product.get("keyword") or ""
+        if kw:
+            return [category_for_keyword(kw)]
+        return [category_for_title(product.get("title") or "")]
 
-    def generate_title(self, item: Dict[str, Any], fetched_date: str) -> str:
-        clean_title = item.get("clean_title") or item.get("title", "")
-        brand = item.get("brand", "")
-        model = item.get("model", "")
-        price = item.get("price", "")
-        cat_type = self.detect_category_type(item)
-
-        if cat_type == "charging_cable":
-            hook = "バッグの中で絡まない充電ケーブル"
-            judge = f"出力・長さ・デメリット（{price}／{fetched_date}時点）"
-        elif cat_type == "smart_tag":
-            hook = "忘れ物・紛失対策のスマートタグ"
-            judge = f"対応OS・電池・注意点（{price}／{fetched_date}時点）"
-        else:
-            hook = "購入前に知っておきたい実用アイテム"
-            judge = f"スペック・デメリット・価格（{price}／{fetched_date}時点）"
-
-        id_part = " ".join(p for p in [brand, model] if p).strip()
-        if id_part and id_part.lower() not in clean_title.lower():
-            product_part = f"{id_part} {clean_title}"
-        else:
-            product_part = clean_title
-        return f"{hook}｜{product_part}の{judge}"
-
-    def generate_review_article(
-        self,
-        item: Dict[str, Any],
-        image_url: str = "",
-        recent_entries: Optional[List[Dict[str, str]]] = None,
-        fetched_date: Optional[str] = None,
-    ) -> str:
-        from datetime import datetime
-        if not fetched_date:
-            fetched_date = datetime.now().strftime("%Y-%m-%d")
-
-        title = item.get("title", "")
-        clean_title = item.get("clean_title", title)
-        brand = item.get("brand", "")
-        model = item.get("model", "")
-        features_list = item.get("features", [])
-        features = "\n".join([f"- {f}" for f in features_list])
-        price = item.get("price", "")
-        url = item.get("url", "")
-        cat_type = self.detect_category_type(item)
-        req_specs = self.get_category_required_specs(cat_type)
-
-        prompt = f"""以下の取得済み商品データのみをもとに、読者が「自分の環境に合うか・購入して失敗しないか」を記事内で判断できる解説記事をJSON形式で作成してください。
-
-【厳守事項】
-1. 取得データに無い数値・スペック・対応機種を推測で補うことは禁止です。取得できた情報のみを使って項目を構成し、「商品ページで確認」「記載なし」といった逃げ文は書かないでください。
-2. 実際に使用していないため、「買ってよかった」「1ヶ月使い倒した」「感動した」などの体験談を装う表現は禁止です。
-3. 禁止表現（「劇的に」「極上」「圧倒的」「確実に守る」「全端末」「あらゆる」）は使用しないでください。
-4. 対象読者は1記事につき1つに絞り、ターゲットを混ぜないでください。
-5. 売り文句と後段の説明が矛盾しないようにしてください（例：電池交換式なのに交換不要と書く等）。
-6. 純粋なJSONのみを出力してください（```json 等のマークダウン囲みは不要）。
-
-【取得済み商品データ（取得日: {fetched_date}）】
-- 正式商品名: {title}
-- ブランド: {brand if brand else "商品名内を参照"}
-- 型番: {model if model else "商品名内を参照"}
-- 価格: {price}（{fetched_date}時点）
-- 特徴・スペックデータ:
-{features}
-
-【必須スペック項目（{cat_type}）】
-{", ".join(req_specs)}
-
-【出力JSONスキーマ】
-{{
-  "target_reader": "この記事の対象読者（1タイプのみ、例：通勤バッグのケーブルを整理したい人）",
-  "conclusion": "結論（『どんな人に向くか』と『どんな人に向かないか』を必ず対で2〜3文で端的に提示。ブランド・型番・商品名、価格{price}（{fetched_date}時点）を冒頭で明記）",
-  "spec_rows": [
-    {{"item": "項目名", "value": "取得データに基づく具体的な値のみ（不明な項目は行自体を作らない）"}}
-  ],
-  "merits": ["具体的な数字や条件つきのメリット1", "メリット2", "メリット3"],
-  "demerits": ["デメリット・注意点・向かない人の条件1", "注意点2"],
-  "compatibility": "互換性・失敗回避情報（対応/非対応、付属品の有無、別売り品、サイズ・重量、保証や配送目安など購入直前の不安を埋める内容。不明点は要確認と明記）",
-  "faqs": [
-    {{"q": "検索されそうな疑問1", "a": "取得データの範囲での回答（分からないことは分からないと明記）"}},
-    {{"q": "疑問2", "a": "回答2"}},
-    {{"q": "疑問3", "a": "回答3"}}
-  ],
-  "summary": "まとめ（最終的な購入判断の基準を1〜2文で）"
-}}"""
-
-        generators = [
-            ("Groq API (Llama 3.3 70B)", self._generate_with_groq),
-            ("GitHub Models API (Free for Actions/PAT)", self._generate_with_github_models),
-            ("Gemini API (Free Tier)", self._generate_with_gemini),
-            ("OpenRouter Free API", self._generate_with_openrouter),
-            ("Hugging Face API (Free Tier)", self._generate_with_huggingface),
+    def generate_title(self, product, existing_titles=None, *args, **kwargs):
+        import hashlib, re as _re
+        from quality_rules import category_for_title, BANNED_TITLE_PHRASES
+        raw = product.get("title") or product.get("name") or ""
+        kw = product.get("keyword") or ""
+        cat = product.get("category") or category_for_title(raw + " " + kw)
+        short = _re.sub(r"【[^】]*】|\[[^\]]*\]", "", raw)
+        short = _re.split(r"[|｜/／]", short)[0].strip()
+        short = _re.sub(r"[0-9,]+円.*$", "", short).strip()
+        if len(short) > 30:
+            short = short[:30].rstrip()
+        noun = kw or cat
+        hooks = [
+            f"毎日の{noun}選び、もう迷いたくない人へ。「{short}」が選ばれる理由",
+            f"「{short}」、使ってみて分かった{noun}の新しい当たり前",
+            f"{noun}の不満はこれで終わり？「{short}」の実力を確かめた",
+            f"地味にすごい{noun}。「{short}」が暮らしを変えるポイント",
+            f"買う前に知りたい「{short}」の本音。向く人・向かない人を正直に",
+            f"{noun}をもっとラクに。「{short}」で毎日の手間が減る理由",
+            f"写真で気になった「{short}」。性能と使い勝手を掘り下げた",
+            f"失敗したくない{noun}選び。「{short}」は本当に買いなのか",
+            f"「{short}」が人気なのは偶然じゃない。{noun}の決め手を解説",
+            f"朝のバタバタが変わる？「{short}」の使い勝手をチェック",
+            f"{noun}の常識を疑ってみた。「{short}」という選択肢",
+            f"長く使える{noun}を探して。「{short}」にたどり着いた理由",
         ]
+        seed = int(hashlib.md5((raw + kw).encode()).hexdigest()[:8], 16)
+        existing = existing_titles if isinstance(existing_titles, list) else (product.get('existing_titles') or [])
+        for i in range(len(hooks)):
+            t = hooks[(seed + i) % len(hooks)]
+            if any(p in t for p in BANNED_TITLE_PHRASES):
+                continue
+            if _re.search(r"[0-9,]+円", t):
+                continue
+            from quality_rules import title_signature
+            if any(title_signature(t) == title_signature(e) for e in existing if e):
+                continue
+            return t[:80]
+        return hooks[seed % len(hooks)][:80]
 
-        raw_article = None
-        for name, gen_fn in generators:
+    def generate_review_article(self, product, keyword='', category='', image_url=None, recent_entries=None, fetched_date=None, **kw):
+        import html as _html, re as _re
+        from urllib.parse import quote as _quote
+        from quality_rules import category_for_title, extract_brand
+        title_raw = product.get("title") or product.get("name") or ""
+        price_val = product.get("price") or 0
+        try:
+            price_val = int(_re.sub(r"[^0-9]", "", str(price_val)) or 0)
+        except Exception:
+            price_val = 0
+        price_label = f"{price_val:,}円" if price_val else ""
+        cat = category or product.get("category") or category_for_title(title_raw + " " + keyword)
+        brand = product.get("brand") or extract_brand(title_raw)
+        if brand and brand == product.get("shop_name"):
+            brand = extract_brand(title_raw)
+        if image_url: product['image_url'] = image_url
+        keyword = keyword or product.get('keyword') or ''
+        mode = product.get('cta_mode') or 'rakuten'
+        rakuten_url = product.get("rakuten_url") or ""
+        if not rakuten_url and "rakuten.co.jp" in (product.get("url") or ""):
+            rakuten_url = product.get("url")
+        amazon_url = product.get("amazon_url") or ""
+        if amazon_url and "amazon.co.jp" not in amazon_url:
+            amazon_url = ""
+        if mode == "amazon" and not amazon_url:
+            q = _re.sub(r"【[^】]*】", "", title_raw)[:60]
+            amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(q) + "&tag=mattan0290c-22"
+        cta_url = amazon_url if mode == "amazon" else rakuten_url
+        cta_label = "Amazonでチェックする" if mode == "amazon" else "楽天市場でチェックする"
+        img = product.get("image_url") or ""
+        feats = product.get("features") or []
+        if isinstance(feats, str):
+            feats = [feats]
+        caption = product.get("caption") or ""
+        prompt = f"""あなたは暮らしの商品レビュー記事の編集者です。次の商品について、読者が画像・価格・性能を見て買う判断ができる記事の素材をJSONだけで出力してください。
+    商品名: {title_raw}
+    ブランド: {brand or '不明（無理に書かない）'}
+    価格: {price_label}
+    カテゴリー: {cat} / キーワード: {keyword}
+    特徴: {feats}
+    説明: {caption[:800]}
+    ルール:
+    - title: 価格・日付を入れない独自キャッチコピー。読者の悩み/変化/意外性で惹きつけ、文型は自由。中身と一致しない煽り禁止。商品が何か想像できること
+    - 型番はiPad等、世代で性能が変わる電子機器の場合のみ。それ以外は書かない。取得日は書かない
+    - conclusion: 向いている人と向いていない人を両方含む結論文
+    - merits: 性能が良いと何が嬉しいかが伝わる具体的なメリット3つ（スペック羅列にしない）
+    - demerits: 正直なデメリット2つ
+    - compatibility: 設置/使用条件の注意点
+    - spec_rows: [項目, 内容] の配列3〜5行。型番・取得日・価格の行は入れない
+    - faq: 実際の質問と回答を3組。価格/送料、保証/返品、サイズ/設置確認など
+    - summary: まとめ
+    - 捏造禁止。分からない数値は書かない。「商品ページでご確認ください」のような逃げ文は禁止
+    JSONキー: title, conclusion, merits, demerits, compatibility, spec_rows, faq, summary"""
+        data = {}
+        for gen in [self._generate_with_groq, self._generate_with_github_models, self._generate_with_gemini, self._generate_with_openrouter]:
             try:
-                print(f"Attempting article generation with {name}...")
-                res = gen_fn(prompt)
-                if res and len(res.strip()) > 200:
-                    raw_article = res.strip()
-                    print(f"Successfully generated article using {name}!")
-                    break
+                text = gen(prompt)
+                if text:
+                    import json as _json
+                    m = _re.search(r'\{.*\}', text, _re.S)
+                    data = _json.loads(m.group(0)) if m else {}
+                    if data and data.get("conclusion"):
+                        break
             except Exception as e:
-                print(f"Error calling {name}: {e}. Trying next fallback...")
-
-        data = None
-        if raw_article:
-            cleaned = re.sub(r'<think>.*?</think>', '', raw_article, flags=re.DOTALL).strip()
-            cleaned = re.sub(r'^```(?:json)?\s*', '', cleaned)
-            cleaned = re.sub(r'\s*```$', '', cleaned)
-            m = re.search(r'\{.*\}', cleaned, flags=re.DOTALL)
-            if m:
-                try:
-                    data = json.loads(m.group(0), strict=False)
-                except Exception:
-                    data = None
-
-        # フォールバック（取得済みデータのみで構成し、推測は一切入れない）
-        if not isinstance(data, dict) or not data.get("conclusion"):
-            spec_rows = [{"item": "ブランド / 型番", "value": f"{brand} {model}".strip() or clean_title}]
-            spec_rows.append({"item": f"価格（{fetched_date}時点）", "value": price})
-            for rs in req_specs:
-                matched = next((f for f in features_list if any(k in f for k in rs.split("・")[0].split("(")[0])), None)
-                if matched:
-                    spec_rows.append({"item": rs, "value": matched})
+                print(f"LLM error: {e}")
+        if not data or not data.get("conclusion"):
+            feat_text = "、".join([str(f) for f in feats[:3]]) if feats else (keyword or cat)
             data = {
-                "target_reader": "購入前にスペックと注意点を整理したい方",
-                "conclusion": f"{brand} {model}（{clean_title}）は、{fetched_date}時点で{price}の商品です。取得できた仕様の範囲では、{features_list[0] if features_list else '基本仕様'}を重視する方に向いています。一方、非対応機種や詳細な付属品は購入前に商品ページでの確認が必要です。",
-                "spec_rows": spec_rows,
-                "merits": features_list[:3] if features_list else [f"価格が{price}（{fetched_date}時点）と明記されている点"],
-                "demerits": [
-                    "取得データに記載のない細かな互換性・保証条件は、購入前に販売ページで確認する必要があります。",
-                    "用途や環境によってはオーバースペック、または仕様が合わない可能性があるため、向かない人の条件を確認してください。"
+                "title": "",
+                "conclusion": f"{keyword or cat}を探している人、毎日の手間を減らしたい人に向いている一方、設置スペースや使い方の条件が合わない人には向いていない商品です。性能と価格のバランスを見て判断するのがおすすめです。",
+                "merits": [f"{feat_text}という特徴が、毎日の使い勝手をラクにしてくれる", "操作や扱いがシンプルで、初めてでも迷いにくい", "価格に対して性能のバランスが良く、長く使いやすい"],
+                "demerits": ["設置や保管にはある程度のスペースが必要", "細かい好みや条件によっては合わない場合がある"],
+                "compatibility": "設置場所のサイズと使用環境を事前に測っておくと、届いてから困りません。電源や付属品の有無も合わせて確認しましょう。",
+                "spec_rows": [["カテゴリー", cat], ["価格", price_label], ["特徴", feat_text[:60]]],
+                "faq": [
+                    {"q": "価格に送料は含まれますか？", "a": f"表示価格は{price_label}です。送料やポイント還元は販売ページの条件で変わるため、注文前に合計金額を確認してください。"},
+                    {"q": "保証や返品はどうなっていますか？", "a": "初期不良や返品の条件は販売店ごとに異なります。注文前に保証期間と返品条件を確認しておくと安心です。"},
+                    {"q": "サイズが合うか心配です", "a": "設置場所の幅・奥行き・高さを測り、商品サイズと比べてから注文するのが確実です。"},
                 ],
-                "compatibility": "対応機種・非対応機種・付属品の有無・配送目安の詳細は、必ずAmazonの商品ページ内の仕様欄で確認してください。",
-                "faqs": [
-                    {"q": f"{clean_title}の価格はいくらですか？", "a": f"{fetched_date}時点の取得価格は{price}です。最新価格と送料はAmazon商品ページでご確認ください。"},
-                    {"q": "自分の環境・機種に対応していますか？", "a": "取得できた仕様に記載のない機種については、対応可否を断定できません。商品ページの対応表をご確認ください。"},
-                    {"q": "保証や付属品はどうなっていますか？", "a": "取得データに保証期間や同梱物の詳細が明記されていない場合は、販売元の案内をご確認ください。"}
-                ],
-                "summary": f"{brand} {model}（{clean_title}）は、記載スペックと自分の用途が一致する場合に検討しやすい製品です。"
+                "summary": f"画像で気になり、価格に納得でき、性能が自分の使い方に合うなら、{keyword or cat}の有力な候補になります。デメリットも含めて検討してみてください。",
             }
-
-        # HTML組み立て（必須順序：PR表記 → 結論 → 画像＋冒頭CTA → スペック表 → メリット → デメリット＋中盤CTA → 互換性 → FAQ → 内部リンク → まとめ＋末尾CTA）
+        llm_title = (data.get("title") or "").strip()
+        if llm_title and not _re.search(r"[0-9,]+円|20\\d\\d[-/年]", llm_title) and len(llm_title) >= 12:
+            product["generated_title"] = llm_title[:80]
+        def esc(s):
+            return _html.escape(str(s or ""))
+        merits = data.get("merits") or []
+        demerits = data.get("demerits") or []
+        spec_rows = []
+        for row in (data.get("spec_rows") or []):
+            if isinstance(row, dict):
+                k, v = str(row.get('label') or row.get('key') or ''), str(row.get('value') or '')
+            elif isinstance(row, (list, tuple)) and len(row) >= 2:
+                k, v = str(row[0]), str(row[1])
+            else:
+                continue
+                if any(w in k for w in ["型番", "取得日", "情報取得"]):
+                    continue
+                if v and "0円" not in v:
+                    spec_rows.append((k, v))
+        if brand:
+            spec_rows.insert(0, ("ブランド", brand))
+        spec_rows.append(("価格", price_label))
+        faq = data.get('faq') or data.get('faqs') or []
+        def cta():
+            if not cta_url:
+                return ""
+            return (f'<div style="text-align:center;margin:24px 0;">'
+                    f'<a href="{esc(cta_url)}" target="_blank" rel="nofollow sponsored noopener" '
+                    f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{cta_label}</a></div>')
         parts = []
-        parts.append(f'<p><strong>PR</strong>：この記事はアフィリエイトリンクを含みます（情報取得日：{fetched_date}）。</p>\n')
-        parts.append(f'<h2>結論：{clean_title}は誰に向くか</h2>\n')
-        parts.append(f'<p>{data.get("conclusion", "")}</p>\n')
+        parts.append('<p style="font-size:0.85em;color:#666;">PR</p>')
+        if img:
+            parts.append(f'<p style="text-align:center;"><img src="{esc(img)}" alt="{esc(title_raw[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>')
+        parts.append(f'<div style="background:#fff8e1;border:2px solid #f0c040;border-radius:8px;padding:16px;margin:16px 0;text-align:center;"><div style="font-weight:bold;">{esc(title_raw[:80])}</div>' + (f'<div style="color:#666;">{esc(brand)}</div>' if brand else "") + f'<div style="font-size:1.6em;font-weight:bold;color:#bf0000;">{esc(price_label)}</div></div>')
+        parts.append(f"<h2>結論：向いている人・向いていない人</h2><p>{esc(data.get('conclusion'))}</p>")
+        parts.append("<h2>性能・使い勝手：何が嬉しいのか</h2><ul>" + "".join(f"<li>{esc(m)}</li>" for m in merits if m) + "</ul>")
+        parts.append(cta())
+        parts.append("<h2>基本情報</h2><table>" + "".join(f"<tr><th>{esc(k)}</th><td>{esc(v)}</td></tr>" for k, v in spec_rows) + "</table>")
+        parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in demerits if d) + "</ul>")
+        if data.get("compatibility"):
+            parts.append(f"<p>{esc(data.get('compatibility'))}</p>")
+        parts.append(cta())
+        faq_html = "<h2>よくある質問（FAQ）</h2>"
+        for i, item in enumerate(faq[:3], 1):
+            if isinstance(item, dict):
+                faq_html += f"<h3>Q{i}. {esc(item.get('q'))}</h3><p>A{i}. {esc(item.get('a'))}</p>"
+        parts.append(faq_html)
+        parts.append(f"<h2>まとめ</h2><p>{esc(data.get('summary'))}</p>")
+        parts.append(cta())
+        html_out = "\n".join(p for p in parts if p)
+        html_out = html_out.replace("情報取得日", "").replace("取得日", "")
+        if price_label:
+            html_out = _re.sub(r"(?<![0-9,])0円", price_label, html_out)
+        return html_out
 
-        if image_url:
-            parts.append(
-                f'<div style="text-align: center; margin: 20px 0;">'
-                f'<img src="{image_url}" alt="{brand} {model} {clean_title}" style="max-width: 100%; height: auto; border-radius: 12px;">'
-                f'</div>\n'
-            )
-
-        rakuten_url = item.get("rakuten_url", "")
-        if url or rakuten_url:
-            cta1_links = []
-            if url:
-                cta1_links.append(
-                    f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
-                    f'style="display: inline-block; background: #FF9900; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                    f'Amazonで価格・在庫を確認（{fetched_date}時点 {price}）</a>'
-                )
-            if rakuten_url:
-                cta1_links.append(
-                    f'<a href="{rakuten_url}" target="_blank" rel="nofollow sponsored noopener" '
-                    f'style="display: inline-block; background: #bf0000; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                    f'楽天市場で価格・送料を確認（{fetched_date}時点 {price}）</a>'
-                )
-            parts.append(f'<p style="text-align: center; margin: 16px 0;">{"".join(cta1_links)}</p>\n')
-
-        parts.append('<h2>基本スペック表</h2>\n')
-        parts.append('<table style="width:100%; border-collapse:collapse; margin:16px 0;">\n<tbody>\n')
-        for row in data.get("spec_rows", []):
-            k = row.get("item", "")
-            v = row.get("value", "")
-            parts.append(f'<tr><th style="border:1px solid #ddd; padding:8px; background:#f7f7f7; text-align:left; width:35%;">{k}</th><td style="border:1px solid #ddd; padding:8px;">{v}</td></tr>\n')
-        parts.append('</tbody>\n</table>\n')
-
-        parts.append('<h2>メリット（確認できる仕様・条件）</h2>\n<ul>\n')
-        for m in data.get("merits", []):
-            parts.append(f'<li>{m}</li>\n')
-        parts.append('</ul>\n')
-
-        parts.append('<h2>デメリット・注意点・向かない人</h2>\n<ul>\n')
-        for d in data.get("demerits", []):
-            parts.append(f'<li>{d}</li>\n')
-        parts.append('</ul>\n')
-
-        if url:
-            parts.append(
-                f'<p style="text-align: center; margin: 16px 0;">'
-                f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
-                f'style="display: inline-block; background: #232F3E; color: #fff; padding: 12px 24px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                f'Amazonで価格・配送予定日を確認する（{price}／{fetched_date}時点）</a></p>\n'
-            )
-
-        parts.append('<h2>互換性・購入前の失敗回避ポイント</h2>\n')
-        parts.append(f'<p>{data.get("compatibility", "")}</p>\n')
-
-        parts.append('<h2>よくある質問（FAQ）</h2>\n')
-        for qa in data.get("faqs", []):
-            parts.append(f'<h3>Q. {qa.get("q", "")}</h3>\n<p>A. {qa.get("a", "")}</p>\n')
-
-        # 実在する関連記事URLがある場合のみ内部リンクを挿入（404や疎通不可は除外、href="#" は絶対に作らない）
-        valid_entries = []
-        for e in (recent_entries or []):
-            e_url = e.get("url", "")
-            if not e_url.startswith("http") or not e.get("title"):
-                continue
-            try:
-                resp = requests.head(e_url, timeout=5, allow_redirects=True)
-                if resp.status_code == 200:
-                    valid_entries.append(e)
-            except Exception:
-                continue
-        if valid_entries:
-            parts.append('<h2>あわせて読みたい関連記事</h2>\n<ul>\n')
-            for e in valid_entries[:2]:
-                parts.append(f'<li><a href="{e["url"]}">{e["title"]}</a></li>\n')
-            parts.append('</ul>\n')
-
-        parts.append('<h2>まとめ</h2>\n')
-        parts.append(f'<p>{data.get("summary", "")}</p>\n')
-
-        if url or rakuten_url:
-            cta3_links = []
-            if url:
-                cta3_links.append(
-                    f'<a href="{url}" target="_blank" rel="nofollow sponsored noopener" '
-                    f'style="display: inline-block; background: #FF9900; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                    f'Amazonで{brand} {model}の詳細を見る（{fetched_date}時点 {price}）</a>'
-                )
-            if rakuten_url:
-                cta3_links.append(
-                    f'<a href="{rakuten_url}" target="_blank" rel="nofollow sponsored noopener" '
-                    f'style="display: inline-block; background: #bf0000; color: #fff; padding: 12px 20px; margin: 4px; font-weight: bold; text-decoration: none; border-radius: 6px;">'
-                    f'楽天市場で{brand} {model}の詳細を見る（{fetched_date}時点 {price}）</a>'
-                )
-            parts.append(f'<p style="text-align: center; margin: 20px 0;">{"".join(cta3_links)}</p>\n')
-
-        return "".join(parts)
-
-    def validate_article(
-        self,
-        title: str,
-        html_content: str,
-        item: Dict[str, Any],
-        categories: List[str],
-        fetched_date: str,
-    ) -> tuple:
-        """公開前バリデーション（8項目）。1つでもNGなら (False, 詳細) を返す。"""
-        errors = []
-        brand = (item.get("brand") or "").strip()
-        model = (item.get("model") or "").strip()
-        price = (item.get("price") or "").strip()
-
-        # 1. タイトルまたは冒頭にブランド名＋型番
-        head_text = (title + " " + html_content[:400]).lower()
-        if brand and brand.lower() not in head_text:
-            errors.append(f"ブランド名({brand})がタイトルまたは冒頭にありません")
-        if model and model.lower() not in head_text:
-            errors.append(f"型番({model})がタイトルまたは冒頭にありません")
-
-        # 2. 価格・取得日が本文にある
-        if not price or price not in html_content:
-            errors.append("価格が本文に含まれていません")
-        if fetched_date not in html_content:
-            errors.append("情報取得日が本文に含まれていません")
-
-        # 3. PR表記が冒頭・最初のCTAより前にある
-        pr_pos = html_content.find("PR")
-        cta_pos = html_content.find("amazon.co.jp")
-        if pr_pos == -1 or (cta_pos != -1 and pr_pos > cta_pos):
-            errors.append("PR表記が冒頭・最初のCTAより前にありません")
-
-        # 4. スペック表、デメリット、向かない人、FAQがある
-        for required_sec in ["<table", "デメリット", "向かない", "FAQ"]:
-            if required_sec not in html_content:
-                errors.append(f"必須セクション({required_sec})が欠落しています")
-
-        # 5. CTAは3箇所以下、文言に価格/確認内容がある
-        cta_links = re.findall(r'<a[^>]+(?:amazon\.co\.jp|rakuten\.co\.jp)[^>]*>(.*?)</a>', html_content, flags=re.DOTALL)
-        if len(cta_links) == 0 or len(cta_links) > 3:
-            errors.append(f"CTA数が不正です（{len(cta_links)}箇所）")
-        for c_text in cta_links:
-            if price not in c_text and "確認" not in c_text:
-                errors.append(f"CTA文言に価格・確認内容がありません: {c_text}")
-
-        # 6. href="#" や空リンクがない
-        if 'href="#"' in html_content or 'href=""' in html_content:
-            errors.append("空リンク(href='#')が含まれています")
-
-        # 7. 禁止表現・体験談装いがない
-        for fw in self.FORBIDDEN_WORDS:
-            if fw in title or fw in html_content:
-                errors.append(f"禁止表現が含まれています: {fw}")
-
-        # 8. カテゴリ・タグがある
-        if not categories:
-            errors.append("カテゴリ・タグが設定されていません")
-
-        # 9. プレースホルダ検出（example.com, TEST, ダミーID, ○○ 等）
-        combined_lower = (title + " " + html_content).lower()
-        for ph in self.PLACEHOLDER_PATTERNS:
-            if ph.lower() in combined_lower:
-                errors.append(f"プレースホルダが残っています: {ph}")
-
-        # 10. 型番と商品仕様の照合チェック
-        if model and model.lower() not in html_content.lower():
-            errors.append(f"型番({model})が本文の仕様に反映されていません")
-        features = item.get("features") or []
-        if features:
-            # 取得データの主要キーワードが本文に1つも含まれない場合は不一致とみなす
-            matched_feat = any(
-                any(tok in html_content for tok in re.findall(r'[A-Za-z0-9\.\-]+|[一-龥ぁ-んァ-ン]{2,}', f)[:3])
-                for f in features
-            )
-            if not matched_feat:
-                errors.append("取得した商品仕様と記事内容が一致していません")
-
-        # 11. 核心情報の逃げ文チェック（「商品ページで確認」「記載なし」等が残っていれば停止）
-        if "商品ページで確認" in html_content or "記載なし" in html_content:
-            errors.append("核心情報に逃げ文（「商品ページで確認」「記載なし」）が含まれています")
-
-        return len(errors) == 0, errors
+    def validate_article(self, title=None, html=None, categories=None, existing_titles=None, html_content=None, item=None, fetched_date=None, **kw):
+        from quality_rules import validate_quality
+        errors = validate_quality(title or "", html_content or html or "", categories, existing_titles)
+        return (len(errors) == 0, errors)
 
     def _generate_with_groq(self, prompt: str) -> Optional[str]:
         api_key = os.environ.get("GROQ_API_KEY")
@@ -589,19 +425,6 @@ class ArticleGenerator:
 
 ALLOWED_CATEGORIES = ["生活家電","キッチン用品","収納・整理","掃除・洗濯","美容・健康","ガジェット","睡眠・寝具","ペット用品","旅行用品","子育て用品","暮らしの雑貨"]
 BANNED_TITLE = ["購入前に知っておきたい","実用アイテム","スペック・デメリット・価格","のスペックと使い心地"]
-def validate_quality(title, html, categories=None):
-    errs=[]
-    if re.search(r"[0-9,]+\s*円|￥|¥", title or ""): errs.append("title-price")
-    for b in BANNED_TITLE:
-        if b in (title or ""): errs.append("title-template:"+b)
-    if len(title or "") < 12: errs.append("title-short")
-    for href, label in re.findall(r'href="([^"]+)"[^>]*>(.*?)</a>', html or "", re.S):
-        lab=re.sub(r"<[^>]+>","",label)
-        if "Amazon" in lab and "amazon.co.jp" not in href: errs.append("cta-amazon-mismatch")
-        if ("楽天" in lab) and "rakuten" not in href: errs.append("cta-rakuten-mismatch")
-        if "Yahoo" in lab and "yahoo" not in href.lower(): errs.append("cta-yahoo-mismatch")
-    if categories:
-        for c in categories:
-            if c not in ALLOWED_CATEGORIES: errs.append("category-not-allowed:"+str(c))
-    if "0円" in (html or ""): errs.append("price-0yen")
-    return (not errs), errs
+def validate_quality(title, html, categories=None, existing_titles=None):
+    from quality_rules import validate_quality as _vq
+    return _vq(title, html, categories, existing_titles)

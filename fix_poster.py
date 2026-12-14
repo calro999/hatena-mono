@@ -29,7 +29,7 @@ def sub(path, old, new):
 
 def regex_sub(path, pattern, repl, flags=0):
     src = open(path, encoding="utf-8").read()
-    new, n = re.subn(pattern, repl, src, flags=flags)
+    new, n = re.subn(pattern, repl if '\\1' in repl else (lambda m: repl), src, flags=flags)
     if n:
         open(path, "w", encoding="utf-8").write(new); print(f"regex ok {path} x{n}: {pattern[:50]}")
     else:
@@ -44,25 +44,25 @@ sub(G, "    existing = existing_titles or product.get(\"existing_titles\") or []
 sub(G, "def generate_review_article(self, product, keyword=\"\", category=\"\"):",
        "def generate_review_article(self, product, keyword='', category='', image_url=None, recent_entries=None, fetched_date=None, **kw):")
 sub(G, "    mode = product.get(\"cta_mode\") or \"rakuten\"",
-       "    if image_url: product['image_url'] = image_url\n    keyword = keyword or product.get('keyword') or ''\n    mode = product.get('cta_mode') or 'rakuten'")
+       "    if image_url: product['image_url'] = image_url\n        keyword = keyword or product.get('keyword') or ''\n        mode = product.get('cta_mode') or 'rakuten'")
 sub(G, "for gen in [self._call_gemini, self._call_openai, self._call_claude]:",
        "for gen in [self._generate_with_groq, self._generate_with_github_models, self._generate_with_gemini, self._generate_with_openrouter]:")
-sub(G, """            text = gen(prompt)
-            if text:
-                data = self._parse_json(text)""",
-       """            text = gen(prompt)
-            if text:
-                import json as _json
-                m = _re.search(r'\\{.*\\}', text, _re.S)
-                data = _json.loads(m.group(0)) if m else {}""")
-sub(G, """        if isinstance(row, (list, tuple)) and len(row) >= 2:
-            k, v = str(row[0]), str(row[1])""",
-       """        if isinstance(row, dict):
-            k, v = str(row.get('label') or row.get('key') or ''), str(row.get('value') or '')
-        elif isinstance(row, (list, tuple)) and len(row) >= 2:
-            k, v = str(row[0]), str(row[1])
-        else:
-            continue""")
+sub(G, """                text = gen(prompt)
+                if text:
+                    data = self._parse_json(text)""",
+       """                text = gen(prompt)
+                if text:
+                    import json as _json
+                    m = _re.search(r'\\{.*\\}', text, _re.S)
+                    data = _json.loads(m.group(0)) if m else {}""")
+sub(G, """            if isinstance(row, (list, tuple)) and len(row) >= 2:
+                k, v = str(row[0]), str(row[1])""",
+       """            if isinstance(row, dict):
+                k, v = str(row.get('label') or row.get('key') or ''), str(row.get('value') or '')
+            elif isinstance(row, (list, tuple)) and len(row) >= 2:
+                k, v = str(row[0]), str(row[1])
+            else:
+                continue""")
 sub(G, "faq = data.get(\"faq\") or []", "faq = data.get('faq') or data.get('faqs') or []")
 
 VALIDATE = r'''

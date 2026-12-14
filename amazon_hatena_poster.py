@@ -39,17 +39,8 @@ def main():
     # Content Settings
     search_keywords = os.environ.get("SEARCH_KEYWORDS", "").strip()
     
-    trending_keywords = [
-        "タイムセール ガジェット",
-        "タイムセール 家電",
-        "タイムセール パソコン",
-        "Anker タイムセール",
-        "Logicool マウス",
-        "スマートウォッチ タイムセール",
-        "ノイズキャンセリングヘッドホン セール",
-        "防災グッズ タイムセール",
-        "Switch ゲーム 人気"
-    ]
+    from quality_rules import KEYWORD_CATEGORIES as _KC
+    trending_keywords = list(_KC.keys())
     
     if not search_keywords:
         import datetime
@@ -88,7 +79,7 @@ def main():
     items = []
     for kw in [search_keywords, "家電", "デスク", "キッチン"]:
         time.sleep(1.5)
-        params = {"applicationId": app_id, "keyword": kw, "hits": 10, "format": "json"}
+        params = {"applicationId": app_id, "keyword": kw, "hits": 30, "format": "json"}
         if access_key: params["accessKey"] = access_key
         if aff_id: params["affiliateId"] = aff_id
         headers = {"Origin": "https://mono-repo.hatenablog.jp", "Referer": "https://mono-repo.hatenablog.jp/", "User-Agent": "Mozilla/5.0"}
@@ -120,10 +111,7 @@ def main():
                             "rakuten_url": r_url,
                             "image_url": r_img,
                             "category": kw.split()[0],
-                            "features": [
-                                f"ショップ: {it.get('shopName', '楽天市場')}",
-                                f"価格: {int(price_val):,}円" if price_val else "楽天市場正規取扱店",
-                            ],
+                            "features": [(item.get("itemCaption") or "")[:120], f"レビュー{item.get('reviewCount',0)}件・評価{item.get('reviewAverage',0)}"],
                         })
                 if items:
                     break
