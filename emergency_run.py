@@ -7,6 +7,13 @@ import os, re, json, urllib.request
 ORIGINAL_MODE = os.environ.get("MODE", "audit")
 import emergency_20261215 as em
 
+_orig_issues = em.issues
+def issues(title, content):
+    iss, counts = _orig_issues(title, content)
+    if len(title or "") < 15: iss.append("title<15")
+    return iss, counts
+em.issues = issues
+
 def gemini(prompt):
     key = os.environ.get("GEMINI_API_KEY", "") or os.environ.get("GOOGLE_API_KEY", "")
     if not key: return ""
@@ -40,9 +47,9 @@ def clean_name(name):
     return s[:30] or "暮らしのアイテム"
 
 def new_title(name, old):
-    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:60字以内、価格なし、体験談表現なし(私が/変えた話/してしまった話等禁止)、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品の用途と選ぶ理由が分かる独自キャッチコピー、テンプレ文型の使い回し禁止。商品名:" + name + "\n旧タイトル:" + old)
+    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし(私が/変えた話/してしまった話等禁止)、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品名または用途を含む独自キャッチコピー、テンプレ文型の使い回し禁止。商品名:" + name + "\n旧タイトル:" + old)
     t = out.strip().splitlines()[0].strip(" 「」\"'") if out.strip() else ""
-    if t and not [b for b in em.BANNED if b in t] and len(t) <= 60 and not re.search(r"\d[\d,]*円", t): return t
+    if 15 <= len(t) <= 60 and not [b for b in em.BANNED if b in t] and not re.search(r"\d[\d,]*円", t): return t
     phrases = ["置き場所と使い方で選ぶポイント", "サイズと仕様を先に押さえる選び方", "毎日の手間を減らす仕様チェック", "使う場面に合わせた機能の見どころ", "購入前に比べたい仕様と使い勝手", "暮らしに取り入れる前の確認ポイント"]
     return (clean_name(name) + "｜" + phrases[abs(hash(name)) % len(phrases)])[:60]
 em.new_title = new_title
@@ -51,7 +58,6 @@ def fix_faq(content, name):
     pairs = em.faq_pairs(content)
     if len(pairs) >= 3 and all(len(q) >= 8 and len(a) >= 20 for q, a in pairs[:3]): return content
     new = em.faq_html(clean_name(name), content)
-    # markdown FAQ section: ## よくある質問（FAQ） ... up to next ## heading
     pat_md = re.compile(r"(?is)##\s*よくある質問[^\n]*\n.*?(?=\n##\s[^#]|\Z)")
     if pat_md.search(content): return pat_md.sub(new + "\n", content, count=1)
     pat_html = re.compile(r"(?is)<h2[^>]*>\s*よくある質問.*?(?=<h2|\Z)")
