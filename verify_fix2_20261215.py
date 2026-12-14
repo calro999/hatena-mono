@@ -34,6 +34,29 @@ bad=validate_quality('使い心地を検証',"<p>0円</p><h2>よくある質問<
 print('GATE BAD CASE',bad);assert bad
 import daily_limit;print('LIMITS',daily_limit.LIMITS)
 
+
+s=read('article_generator.py')
+s=s.replace('if mode == "amazon" and not amazon_url:','if not amazon_url:')
+_block=chr(10).join([
+'        def cta(kind="rakuten"):',
+'            _url = amazon_url if kind == "amazon" else (rakuten_url or cta_url)',
+'            _label = "Amazonでも同じ商品を探す" if kind == "amazon" else cta_label',
+'            if not _url:',
+'                return ""',
+'            return (\'<div style="text-align:center;margin:24px 0;">\'',
+'                    f\'<a href="{esc(_url)}" target="_blank" rel="nofollow sponsored noopener" \'',
+'                    f\'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></div>\')',
+''])
+_out=[];_skip=False
+for _line in s.splitlines(True):
+ if 'def cta(kind=' in _line:
+  _skip=True;_out.append(_block);continue
+ if _skip and _line.strip()=='parts = []':
+  _skip=False;_out.append(_line);continue
+ if not _skip:_out.append(_line)
+s=''.join(_out)
+write('article_generator.py',s)
+print('CTA_PATCH_DONE')
 s=read('article_generator.py')
 s=s.replace('cta_url=affiliate_url','cta_url=product.get("url") or product.get("affiliateUrl") or ""')
 write('article_generator.py',s)
