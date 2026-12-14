@@ -14,8 +14,9 @@ from hatena_api import HatenaAPI
 
 def main():
     print("=== Starting Hatena Blog Auto Poster (Rakuten Main) ===")
+    test_draft = os.environ.get("TEST_DRAFT", "false").lower() == "true"
     from daily_limit import get_next_public_slot
-    slot = get_next_public_slot()
+    slot = "rakuten_main" if test_draft else get_next_public_slot()
     if slot is None:
         print("Daily public post limit reached (9 rakuten_main + 3 amazon_search_sub = 12). Skipping.")
         sys.exit(0)
@@ -274,13 +275,14 @@ def main():
         success = hatena_client.post_entry(
             title=title,
             html_content=article_content,
-            is_draft=False,
+            is_draft=test_draft,
             categories=categories,
         )
         if success:
-            from daily_limit import get_next_public_slot, increment_count
-            slot = get_next_public_slot() or "rakuten_main"
-            increment_count(slot, 1)
+            if not test_draft:
+                from daily_limit import get_next_public_slot, increment_count
+                slot = get_next_public_slot() or "rakuten_main"
+                increment_count(slot, 1)
             posted = True
             break
 
