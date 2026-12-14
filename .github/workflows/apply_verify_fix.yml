@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  workflows: write
+
 jobs:
   apply:
     runs-on: ubuntu-latest
@@ -17,7 +17,7 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
-          git add -A
+          git add -A -- . ':!.github/workflows'
           git diff --cached --stat
           git commit -m 'fix: dai確定ルールで生成プログラムを根本修正' || echo 'no changes'
           git push
