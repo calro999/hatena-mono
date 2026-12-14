@@ -105,8 +105,7 @@ def main():
                     "features": [
                         f"ショップ: {it.get('shopName', '楽天市場')}",
                         f"価格: {int(price_val):,}円" if price_val else "楽天市場正規取扱店",
-                        (it.get("itemCaption", "") or name)[:120].replace("
-", " "),
+                        (it.get("itemCaption", "") or name)[:120].replace("\\n", " "),
                     ],
                 })
         if items:
