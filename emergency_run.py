@@ -72,21 +72,20 @@ def fix_amazon_secondary(content, name):
         try:
             from rakuten_api import RakutenAPI
             api = RakutenAPI(os.environ.get("RAKUTEN_APP_ID", ""), os.environ.get("RAKUTEN_ACCESS_KEY", ""), os.environ.get("RAKUTEN_AFFILIATE_ID", ""))
-            words = clean_name(name).split()
-            keywords = [" ".join(words[:3]), " ".join(words[:2]), clean_name(name)[:20]]
-            for kw in dict.fromkeys(k for k in keywords if k):
+            kw_gemini = gemini("次の商品記事から、楽天市場で同じ商品を探す検索キーワードを1行だけ出力。ブランド名と商品種別のみ、記号・価格・宣伝文句なし。商品名候補:" + name + "\n記事抜粋:" + em.strip_tags(content)[:1200]).strip().splitlines()
+            cleaned = re.sub(r"[^0-9A-Za-z\u3040-\u30ff\u4e00-\u9fff ]", " ", clean_name(name))
+            words = [w for w in cleaned.split() if len(w) >= 2]
+            keywords = (kw_gemini[:1] if kw_gemini else []) + [" ".join(words[:3]), " ".join(words[:2])]
+            for kw in dict.fromkeys(k.strip() for k in keywords if k and k.strip()):
                 for attempt in range(3):
-                    try:
-                        found = api.search_items(kw, hits=5) or []
-                    except Exception as ex:
-                        print("RAKUTEN_API_ERROR", kw, ex); found = []
+                    try: found = api.search_items(kw, hits=5) or []
+                    except Exception as ex: print("RAKUTEN_API_ERROR", kw, ex); found = []
                     found = [it for it in found if int(it.get("itemPrice") or 0) > 0 and (it.get("affiliateUrl") or it.get("itemUrl"))]
                     print("RAKUTEN_API_ITEMS", len(found), kw)
                     if found: items = found; break
                     time.sleep(5)
                 if items: break
-        except Exception as ex:
-            print("RAKUTEN_API_ERROR", ex)
+        except Exception as ex: print("RAKUTEN_API_ERROR", ex)
         if items:
             it = items[0]; pname = it.get("itemName", ""); price = int(it["itemPrice"])
             url = it.get("affiliateUrl") or it.get("itemUrl")
