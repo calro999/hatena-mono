@@ -35,6 +35,14 @@ print('GATE BAD CASE',bad);assert bad
 import daily_limit;print('LIMITS',daily_limit.LIMITS)
 
 
+s=read('draft_poster.py')
+s=re.sub(r'placeholder = "[^"]*"','placeholder = "__YAHOO_AFFILIATE_URL__"',s)
+s=s.replace('time.sleep(3)','time.sleep(POST_INTERVAL_SEC)')
+s=s.replace('os.environ.get("NUM_DRAFTS", "3")','os.environ.get("NUM_DRAFTS", "5")')
+if 'POST_INTERVAL_SEC' not in s.split('def main')[0]:
+ s=s.replace('API_INTERVAL = 10','API_INTERVAL = 10\nPOST_INTERVAL_SEC = 600')
+write('draft_poster.py',s);print('DRAFT_PATCH_DONE')
+
 s=read('article_generator.py')
 s=s.replace('if mode == "amazon" and not amazon_url:','if not amazon_url:')
 _block=chr(10).join([
