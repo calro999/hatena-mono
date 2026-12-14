@@ -80,17 +80,25 @@ def fix_amazon_secondary(content, name):
                 for attempt in range(3):
                     try: found = api.search_items(kw, hits=5) or []
                     except Exception as ex: print("RAKUTEN_API_ERROR", kw, ex); found = []
-                    found = [it for it in found if int(it.get("itemPrice") or 0) > 0 and (it.get("affiliateUrl") or it.get("itemUrl"))]
+                    def price_of(it):
+                        m = re.search(r"[\d,]+", str(it.get("price") or it.get("itemPrice") or "0"))
+                        return int(m.group(0).replace(",", "")) if m else 0
+                    found = [it for it in found if price_of(it) > 0 and (it.get("url") or it.get("affiliateUrl") or it.get("itemUrl")) and "mock" not in str(it.get("url", "")) and not str(it.get("itemCode", "")).startswith("mock")]
                     print("RAKUTEN_API_ITEMS", len(found), kw)
                     if found: items = found; break
                     time.sleep(5)
                 if items: break
         except Exception as ex: print("RAKUTEN_API_ERROR", ex)
         if items:
-            it = items[0]; pname = it.get("itemName", ""); price = int(it["itemPrice"])
-            url = it.get("affiliateUrl") or it.get("itemUrl")
-            imgs = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
-            img = imgs[0].get("imageUrl", "") if imgs and isinstance(imgs[0], dict) else (str(imgs[0]) if imgs else "")
+            it = items[0]
+            pname = it.get("title") or it.get("itemName", "")
+            m = re.search(r"[\d,]+", str(it.get("price") or it.get("itemPrice") or "0"))
+            price = int(m.group(0).replace(",", "")) if m else 0
+            url = it.get("url") or it.get("affiliateUrl") or it.get("itemUrl")
+            img = it.get("image_url") or ""
+            if not img:
+                imgs = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
+                img = imgs[0].get("imageUrl", "") if imgs and isinstance(imgs[0], dict) else (str(imgs[0]) if imgs else "")
             box = f'<div class="product-box"><p>商品名: {html.escape(pname)}</p><p>価格: {price:,}円</p>'
             if img: box += f'<p><img src="{html.escape(img, quote=True)}" alt="{html.escape(clean_name(pname), quote=True)}"></p>'
             box += f'<p><a href="{html.escape(url, quote=True)}" target="_blank" rel="nofollow sponsored noopener">楽天市場で価格と在庫をチェック</a></p></div>\n'
