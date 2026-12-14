@@ -1,5 +1,7 @@
 import json
 import os
+import re
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 JST = timezone(timedelta(hours=9))
@@ -16,17 +18,38 @@ def _today_jst() -> str:
     return datetime.now(JST).strftime("%Y-%m-%d")
 
 
+def _count_actual_public_today() -> int:
+    """実際の公開アーカイブから本日の公開記事数を数える。"""
+    date_path = datetime.now(JST).strftime("%Y/%m/%d")
+    try:
+        html = urllib.request.urlopen(
+            f"https://mono-repo.hatenablog.jp/archive/{date_path}", timeout=10
+        ).read().decode("utf-8", errors="ignore")
+        entries = re.findall(r'<a[^>]*class="entry-title-link"[^>]*href="([^"]+)"', html)
+        return len(entries)
+    except Exception:
+        return -1
+
+
 def load_daily_counts() -> dict:
     today = _today_jst()
+    data = {"date": today, "rakuten_main": 0, "amazon_search_sub": 0, "yahoo_draft": 0}
     if os.path.exists(DAILY_FILE):
         try:
             with open(DAILY_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if data.get("date") == today:
-                return data
+                loaded = json.load(f)
+            if loaded.get("date") == today:
+                data = loaded
         except Exception:
             pass
-    return {"date": today, "rakuten_main": 0, "amazon_search_sub": 0, "yahoo_draft": 0}
+    actual_pub = _count_actual_public_today()
+    if actual_pub >= 0:
+        # 公開実件数が上限(12)未満なら、削除後の自動補充を許可するため実件数に合わせる
+        total_pub_limit = LIMITS["rakuten_main"] + LIMITS["amazon_search_sub"]
+        if actual_pub < total_pub_limit:
+            data["rakuten_main"] = min(actual_pub, LIMITS["rakuten_main"])
+            data["amazon_search_sub"] = max(0, actual_pub - LIMITS["rakuten_main"])
+    return data
 
 
 def save_daily_counts(data: dict) -> None:
