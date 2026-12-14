@@ -1,0 +1,43 @@
+name: Emergency Repair 2026-12-15 (Yahoo affiliate + FAQ/title)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "audit / repair / verify"
+        required: true
+        default: "audit"
+        type: choice
+        options: [audit, repair, verify]
+
+permissions:
+  contents: read
+
+jobs:
+  emergency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          pip install -q requests beautifulsoup4 lxml playwright
+          if [ "${{ inputs.mode }}" = "repair" ]; then python -m playwright install --with-deps chromium; fi
+      - name: Run emergency ${{ inputs.mode }}
+        env:
+          MODE: ${{ inputs.mode }}
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
+          AMAZON_ASSOCIATE_TAG: ${{ secrets.AMAZON_ASSOCIATE_TAG }}
+          YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
+        run: |
+          python -m py_compile emergency_20261215.py affiliate_browser.py
+          python emergency_20261215.py
