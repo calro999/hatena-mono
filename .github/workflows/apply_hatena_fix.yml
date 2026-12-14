@@ -13,6 +13,7 @@ jobs:
           python-version: '3.11'
       - name: Apply patches
         run: |
+          python fix_fix.py
           python fix_gen.py
           python fix_poster.py
           python -m py_compile quality_rules.py article_generator.py amazon_hatena_poster.py article_formatter.py draft_poster.py repair_hatena.py
