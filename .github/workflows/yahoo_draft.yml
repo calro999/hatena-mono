@@ -44,7 +44,7 @@ jobs:
         HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         SEARCH_QUERY: ${{ github.event.inputs.search_query || '' }}
-        NUM_DRAFTS: ${{ github.event.inputs.num_drafts || '3' }}
+        NUM_DRAFTS: ${{ github.event.inputs.num_drafts || '5' }}
         TARGET_GENRE: 'mono'
       run: |
         python draft_poster.py
