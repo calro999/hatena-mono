@@ -12,6 +12,13 @@ from image_generator import ImageGenerator
 from hatena_api import HatenaAPI
 
 def main():
+    print("=== Starting Hatena Blog Auto Poster (Rakuten Main) ===")
+    from daily_limit import get_next_public_slot
+    slot = get_next_public_slot()
+    if slot is None:
+        print("Daily public post limit reached (9 rakuten_main + 3 amazon_search_sub = 12). Skipping.")
+        sys.exit(0)
+    print(f"Selected daily slot: {slot}")
     print("=== Starting Amazon Hatena Blog Auto Poster ===")
     
     # 1. Load Configurations from environment variables
@@ -129,18 +136,7 @@ def main():
             print(f"Rakuten API error: {e}")
 
     if not items:
-        print("Fallback: Fetching items via AmazonPAAPI...")
-        amazon_client = AmazonPAAPI(
-            access_key=amz_access_key,
-            secret_key=amz_secret_key,
-            associate_tag=amz_associate_tag,
-            host=amz_host,
-            region=amz_region
-        )
-        items = amazon_client.search_items(keywords=search_keywords, item_count=10)
-
-    if not items:
-        print("Error: No items fetched. Exiting.")
+        print("Error: No Rakuten items fetched. Exiting without Amazon fallback.")
         sys.exit(1)
         
     print(f"Successfully fetched {len(items)} items. Checking for duplicates and required data...")
@@ -279,6 +275,9 @@ def main():
             categories=categories,
         )
         if success:
+            from daily_limit import get_next_public_slot, increment_count
+            slot = get_next_public_slot() or "rakuten_main"
+            increment_count(slot, 1)
             posted = True
             break
 

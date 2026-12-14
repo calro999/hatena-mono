@@ -82,7 +82,7 @@ jobs:
       run: |
         git config --local user.email "github-actions[bot]@users.noreply.github.com"
         git config --local user.name "github-actions[bot]"
-        git add posted_cache.txt post_mode.txt || true
+        git add posted_cache.txt post_mode.txt daily_posts.json || true
         if ! git diff --cached --quiet; then
           git commit -m "chore: update posted cache & mode [skip ci]"
           git pull --rebase origin HEAD:${{ github.ref }} || git pull --rebase origin main || true
