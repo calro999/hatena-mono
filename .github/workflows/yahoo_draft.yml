@@ -1,12 +1,11 @@
 name: Yahoo Draft Article Generator
 on:
   schedule:
-    # 毎日 JST 08:17 に1回、下書き最大5件/日(JST)。実投稿間隔はdaily_limitが30分+0-10分揺らぎを保証。公開15件とは別枠、合計20件/日
     - cron: '17 23 * * *'
   workflow_dispatch:
     inputs:
       num_drafts:
-        description: '作成する下書き記事件数（最大5、デフォルト5）'
+        description: '下書き生成数（1日MAX5件）'
         required: false
         default: '5'
       search_query:
@@ -49,6 +48,8 @@ jobs:
           HATENA_ID: ${{ secrets.HATENA_ID }}
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
           HATENA_BLOG_DOMAIN: ${{ secrets.HATENA_BLOG_DOMAIN }}
+          YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
+          YAHOO_CLIENT_SECRET: ${{ secrets.YAHOO_CLIENT_SECRET }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NUM_DRAFTS: ${{ inputs.num_drafts || '5' }}
           SEARCH_QUERY: ${{ inputs.search_query }}
