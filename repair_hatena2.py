@@ -153,7 +153,7 @@ def main():
     print(f"本日 {TODAY} 公開{len(pub)}件 下書き{len(dr)}件 (feed{len(entries)}件)")
     if MODE == "audit":
         ok_pub = audit(pub, "公開"); ok_dr = audit(dr, "下書き")
-        print(f"構成: 公開{len(pub)}/12 下書き{len(dr)}/3")
+        print(f"構成: 公開{len(pub)}/15 下書き{len(dr)}/5")
         if os.environ.get("STRICT") == "1" and not (len(pub) == 12 and ok_pub == 12 and len(dr) >= 3 and ok_dr >= 3):
             sys.exit(1)
         return
