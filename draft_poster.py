@@ -33,7 +33,7 @@ def main():
     target_genre = os.environ.get("TARGET_GENRE", "mono").strip().lower()
     search_query = os.environ.get("SEARCH_QUERY", "").strip()
     
-    num_drafts = int(os.environ.get("NUM_DRAFTS", "3"))
+    num_drafts = int(os.environ.get("NUM_DRAFTS", "5"))
 
     if not yahoo_client_id:
         print("Error: YAHOO_CLIENT_ID is required.")
@@ -110,7 +110,7 @@ def main():
             print(f"Error generating draft {draft_idx + 1}: {e}")
 
         if draft_idx < num_drafts - 1:
-            time.sleep(3)
+            time.sleep(POST_INTERVAL_SEC)
 
     print(f"\n=== Draft Generation Finished: {successful_drafts}/{num_drafts} drafts created ===")
     if successful_drafts == 0:
