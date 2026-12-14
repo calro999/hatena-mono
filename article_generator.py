@@ -221,7 +221,8 @@ class ArticleGenerator:
             spec_rows.append({"item": f"価格（{fetched_date}時点）", "value": price})
             for rs in req_specs:
                 matched = next((f for f in features_list if any(k in f for k in rs.split("・")[0].split("(")[0])), None)
-                spec_rows.append({"item": rs, "value": matched if matched else "商品ページで確認"})
+                if matched:
+                    spec_rows.append({"item": rs, "value": matched})
             data = {
                 "target_reader": "購入前にスペックと注意点を整理したい方",
                 "conclusion": f"{brand} {model}（{clean_title}）は、{fetched_date}時点で{price}の商品です。取得できた仕様の範囲では、{features_list[0] if features_list else '基本仕様'}を重視する方に向いています。一方、非対応機種や詳細な付属品は購入前に商品ページでの確認が必要です。",
@@ -448,7 +449,7 @@ class ArticleGenerator:
         if not api_key:
             return None
         
-        for model_name in ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]:
+        for model_name in ["gemini-2.5-flash-lite", "gemini-3-flash", "gemini-2.5-flash", "gemini-2.0-flash-lite"]:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
             headers = {"Content-Type": "application/json"}
             payload = {
