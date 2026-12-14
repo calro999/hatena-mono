@@ -231,6 +231,10 @@ def main():
 
         uploaded_image_url = rakuten_img if _verify_img(rakuten_img) else ""
         if not uploaded_image_url:
+            item_img = target_item.get('image_url') or ""
+            if _verify_img(item_img):
+                uploaded_image_url = item_img
+        if not uploaded_image_url:
             eyecatch_path = "eyecatch.png"
             img_gen.generate_eyecatch(
                 prompt=target_item['title'],
@@ -240,8 +244,7 @@ def main():
             )
             uploaded_image_url = hatena_client.upload_image_to_fotolife(eyecatch_path)
             if not _verify_img(uploaded_image_url):
-                fallback_img = target_item.get('image_url') or ""
-                uploaded_image_url = fallback_img if _verify_img(fallback_img) else ""
+                uploaded_image_url = ""
         if not uploaded_image_url:
             print(f"Skipping '{clean_title}': No verified image URL available.")
             continue
