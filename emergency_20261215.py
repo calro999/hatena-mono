@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 """Emergency 2026-12-15 repair (existing articles only; yml design untouched).
-MODE=audit: list 12/14 published, recent drafts/reserved, 12/13 Yahoo, Rakuten blog.
-MODE=repair: Yahoo non-affiliate -> yahoo.jp affiliate via affiliate_browser
-  (logged-in Yahoo Shopping share link), fix empty FAQ, banned titles,
-  Amazon main CTA -> one secondary search button, then publish (never draft).
-MODE=verify: fail if target issues remain.
+MODE=audit/repair/verify. Yahoo non-affiliate -> yahoo.jp affiliate via
+AffiliateBrowserExtractor (logged-in Yahoo Shopping share link), fix empty
+FAQ, banned titles, Amazon main CTA -> secondary search button, publish.
 """
-import os, re, sys, json, html, time, base64, urllib.request, urllib.parse
+import os, re, sys, json, html, time, urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
+from hatena_api import HatenaAPI
 MODE=os.environ.get("MODE","audit")
 BANNED=["私の","私が","僕の","俺の","我が家","変えた話","してしまった","絶望","衝撃","極上","究極","没入感","サーキットに変わる","コクピット体験","戻れない","卒業したら","手に入れた夜","特等席","魔力","快感","最高の","劇的","圧倒的","沼","買ってよかった","体験談","本音レビュー","使い倒し","神アイテム","ヤバ","人生が変わ","世界が変わ","ホテルのパウダールーム","酒場に変えた","出られない人間が完成","布団から出る絶望"]
 NS={"atom":"http://www.w3.org/2005/Atom","app":"http://www.w3.org/2007/app"}
@@ -49,14 +48,13 @@ def issues(title,content):
  if not strip_tags(content).strip().startswith("PR"): iss.append("pr-missing")
  if re.search(r"\d,\d{4,}\s*円",content or ""): iss.append("price-concat-bug")
  return iss,{"rakuten":len(rak),"amazon":len(amz),"yahoo_aff":len(y_aff),"yahoo_non":len(y_non),"faq":[(len(q),len(a)) for q,a in pairs]}
-def auth():
- return "Basic "+base64.b64encode(f"{os.environ.get('HATENA_ID','')}:{os.environ.get('HATENA_API_KEY','')}".encode()).decode()
+def api():
+ return HatenaAPI(os.environ.get("HATENA_ID",""),os.environ.get("HATENA_BLOG_ID","mono-repo.hatenablog.jp"),os.environ.get("HATENA_API_KEY",""))
 def fetch_entries(max_pages=16):
- blog=os.environ.get("HATENA_BLOG_ID","mono-repo.hatenablog.jp")
- url=f"https://blog.hatena.ne.jp/{os.environ.get('HATENA_ID','')}/{blog}/atom/entry";entries=[]
+ a=api();url=f"https://blog.hatena.ne.jp/{a.hatena_id}/{a.blog_id}/atom/entry";entries=[]
  for _ in range(max_pages):
   if not url: break
-  req=urllib.request.Request(url,headers={"Authorization":auth()})
+  req=urllib.request.Request(url,headers=a._get_wsse_headers())
   with urllib.request.urlopen(req,timeout=60) as r: root=ET.fromstring(r.read())
   for e in root.findall("atom:entry",NS):
    def txt(t):
@@ -68,9 +66,10 @@ def fetch_entries(max_pages=16):
   if entries and entries[-1]["published"][:10]<"2026-12-12": break
  return entries
 def put_entry(e,title,content):
- cats="".join(f'<category term="{html.escape(c,quote=True)}"/>' for c in e["cats"] if c)
- body=f'<?xml version="1.0" encoding="utf-8"?><entry xmlns="http://www.w3.org/2005/Atom" xmlns:app="http://www.w3.org/2007/app"><title>{html.escape(title)}</title><author><name>{html.escape(os.environ.get("HATENA_ID",""))}</name></author><content type="text/html">{html.escape(content)}</content>{cats}<app:control><app:draft>no</app:draft></app:control></entry>'
- req=urllib.request.Request(e["edit"],data=body.encode(),method="PUT",headers={"Authorization":auth(),"Content-Type":"application/atom+xml"})
+ a=api();cats="".join(f'<category term="{html.escape(c,quote=True)}"/>' for c in e["cats"] if c)
+ body=f'<?xml version="1.0" encoding="utf-8"?><entry xmlns="http://www.w3.org/2005/Atom" xmlns:app="http://www.w3.org/2007/app"><title>{html.escape(title)}</title><author><name>{html.escape(a.hatena_id)}</name></author><content type="text/html">{html.escape(content)}</content>{cats}<app:control><app:draft>no</app:draft></app:control></entry>'
+ headers=a._get_wsse_headers();headers["Content-Type"]="application/atom+xml"
+ req=urllib.request.Request(e["edit"],data=body.encode(),method="PUT",headers=headers)
  with urllib.request.urlopen(req,timeout=60) as r: return r.status
 def targets(entries):
  pub14=[e for e in entries if not e["draft"] and e["published"][:10]=="2026-12-14"]
@@ -163,13 +162,14 @@ def fix_yahoo(content):
  non=sorted(set(h for h in hrefs(content) if "yahoo" in h and not re.match(r"https?://yahoo\.jp/",h)))
  if not non: return content,True
  try:
-  from affiliate_browser import get_yahoo_affiliate_link
+  from affiliate_browser import AffiliateBrowserExtractor
+  extractor=AffiliateBrowserExtractor()
  except Exception as ex: print("YAHOO_AFFILIATE_IMPORT_ERROR",ex);return content,False
  ok=True
  for old in non:
   target=old;m=re.search(r"(?:url|redirect|dest)=([^&]+)",old)
   if m: target=urllib.parse.unquote(m.group(1))
-  try: new=get_yahoo_affiliate_link(target)
+  try: new=extractor.get_yahoo_affiliate_url(target)
   except Exception as ex: print("YAHOO_AFFILIATE_ERROR",old,ex);new=""
   print("YAHOO_REPLACE",old,"->",new)
   if new and re.match(r"https?://yahoo\.jp/",new): content=content.replace(old,new).replace(html.escape(old,quote=True),new)
@@ -177,6 +177,8 @@ def fix_yahoo(content):
  return content,ok
 def do_repair(entries):
  pub14,drafts,pub13,future=targets(entries);failures=[]
+ # FAQ-empty published first (dai top priority), then other pub14, drafts, future
+ pub14=sorted(pub14,key=lambda e:0 if any(i.startswith("faq") for i in issues(e["title"],e["content"])[0]) else 1)
  print(f"repair targets pub14={len(pub14)} drafts={len(drafts)} future={len(future)}")
  for e in pub14+drafts+future:
   iss,counts=issues(e["title"],e["content"]);name=product_name(e["content"],e["title"])
