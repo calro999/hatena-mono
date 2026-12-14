@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Wrapper: scope + fixes for emergency repair.
-MODE=faq -> only published 2026-12-14 empty-FAQ articles (dai top priority)
-MODE=repair/verify -> pub14 + only 2026-12-14 Yahoo drafts
-"""
-import os, re, json, urllib.request
+"""Wrapper: scope + fixes. MODE=faq/repair/verify/audit."""
+import os, re, json, html, urllib.request, urllib.parse
 ORIGINAL_MODE = os.environ.get("MODE", "audit")
 import emergency_20261215 as em
 _orig_issues = em.issues
 def issues(title, content):
     iss, counts = _orig_issues(title, content)
     if len(title or "") < 15: iss.append("title<15")
+    md_amz = [(l, u) for l, u in re.findall(r"\[([^\]]+)\]\((https?://[^)]*amazon\.co\.jp[^)]*)\)", content or "")]
+    if any("Amazonでも同じ商品を探す" not in l for l, u in md_amz) and "amazon-main-cta" not in iss: iss.append("amazon-main-cta")
+    if "a.r10.to" in (content or "") and "no-rakuten-or-yahoo-affiliate-base" in iss: iss.remove("no-rakuten-or-yahoo-affiliate-base")
     return iss, counts
 em.issues = issues
 def gemini(prompt):
@@ -37,11 +37,13 @@ def product_name(content, title):
 em.product_name = product_name
 def clean_name(name):
     s = em.short_name(name)
+    s = re.sub(r"[\d,]+\s*円", "", s)
+    s = re.sub(r"(Yahoo|楽天|Amazon)[^\s]*", "", s)
     for b in em.BANNED: s = s.replace(b, "")
     s = re.sub(r"[。、・…]+", " ", s).strip(" ｜|")
     return s[:30] or "暮らしのアイテム"
 def new_title(name, old):
-    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし(私が/変えた話/してしまった話等禁止)、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品名または用途を含む独自キャッチコピー、テンプレ文型の使い回し禁止。商品名:" + name + "\n旧タイトル:" + old)
+    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし(私が/変えた話/してしまった話等禁止)、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品名または用途を含む独自キャッチコピー。商品名:" + name + "\n旧タイトル:" + old)
     t = out.strip().splitlines()[0].strip(" 「」\"'") if out.strip() else ""
     if 15 <= len(t) <= 60 and not [b for b in em.BANNED if b in t] and not re.search(r"\d[\d,]*円", t): return t
     phrases = ["置き場所と使い方で選ぶポイント", "サイズと仕様を先に押さえる選び方", "毎日の手間を減らす仕様チェック", "使う場面に合わせた機能の見どころ", "購入前に比べたい仕様と使い勝手", "暮らしに取り入れる前の確認ポイント"]
@@ -58,6 +60,33 @@ def fix_faq(content, name):
     if "まとめ" in content: return re.sub(r"(?is)(##\s*まとめ|<h2[^>]*>\s*まとめ)", new + r"\n\1", content, count=1)
     return content + "\n" + new
 em.fix_faq = fix_faq
+_orig_fix_amazon = em.fix_amazon_secondary
+def fix_amazon_secondary(content, name):
+    # markdown Amazon links -> remove (HTML secondary added below)
+    content = re.sub(r"\[[^\]]*Amazon[^\]]*\]\(https?://[^)]*amazon\.co\.jp[^)]*\)", "", content)
+    content = _orig_fix_amazon(content, name)
+    if "rakuten.co.jp" not in content and "a.r10.to" not in content:
+        # Rakuten-base rebuild: product data from Rakuten API only
+        try:
+            from rakuten_api import RakutenAPI
+            api = RakutenAPI(os.environ.get("RAKUTEN_APP_ID", ""), os.environ.get("RAKUTEN_ACCESS_KEY", ""), os.environ.get("RAKUTEN_AFFILIATE_ID", ""))
+            items = api.search_items(clean_name(name), hits=5) or []
+        except Exception as ex:
+            print("RAKUTEN_API_ERROR", ex); items = []
+        items = [it for it in items if int(it.get("itemPrice") or 0) > 0 and (it.get("affiliateUrl") or it.get("itemUrl"))]
+        print("RAKUTEN_API_ITEMS", len(items), clean_name(name))
+        if items:
+            it = items[0]; pname = it.get("itemName", ""); price = int(it["itemPrice"])
+            url = it.get("affiliateUrl") or it.get("itemUrl")
+            imgs = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
+            img = ""
+            if imgs: img = imgs[0].get("imageUrl", "") if isinstance(imgs[0], dict) else str(imgs[0])
+            box = f'<div class="product-box"><p>商品名: {html.escape(pname)}</p><p>価格: {price:,}円</p>'
+            if img: box += f'<p><img src="{html.escape(img, quote=True)}" alt="{html.escape(clean_name(pname), quote=True)}"></p>'
+            box += f'<p><a href="{html.escape(url, quote=True)}" target="_blank" rel="nofollow sponsored noopener">楽天市場で価格と在庫をチェック</a></p></div>\n'
+            content = box + content
+    return content
+em.fix_amazon_secondary = fix_amazon_secondary
 _orig_targets = em.targets
 def scoped_targets(entries):
     pub14, drafts, pub13, future = _orig_targets(entries)
