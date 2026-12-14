@@ -209,32 +209,6 @@ Bluesky向けに、読者が思わずブログ記事と商品リンクをタッ�
                 except Exception:
                     continue
 
-        # Groq API フォールバック
-        groq_api_key = os.environ.get("GROQ_API_KEY")
-        if groq_api_key:
-            try:
-                url = "https://api.groq.com/openai/v1/chat/completions"
-                headers = {
-                    "Authorization": f"Bearer {groq_api_key}",
-                    "Content-Type": "application/json"
-                }
-                payload = {
-                    "model": "llama-3.3-70b-versatile",
-                    "messages": [
-                        {"role": "system", "content": "あなたはBlueskyで反響を呼ぶプロのレビュアーです。URLを含めて全体で200文字以内の高CTAな投稿本文のみを前置きなしで出力してください。"},
-                        {"role": "user", "content": f"商品「{clean_title}」({price})の紹介ポストを作ってください。\nブログURL: {blog_url}\n商品URL: {product_url}\n両方のURLを必ず含めてください。"}
-                    ],
-                    "temperature": 0.8
-                }
-                resp = requests.post(url, headers=headers, json=payload, timeout=15)
-                if resp.status_code == 200:
-                    text = resp.json()["choices"][0]["message"]["content"].strip().strip('"\'`')
-                    if text and len(text) > 30:
-                        print("Bluesky: Groq API により投稿文を生成しました")
-                        return text
-            except Exception:
-                pass
-
         return None
 
     def _generate_fallback_text(self, clean_title: str, price: str, blog_url: str, product_url: str, genre: str) -> str:

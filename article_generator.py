@@ -176,7 +176,7 @@ class ArticleGenerator:
     - 捏造禁止。分からない数値は書かない。「商品ページでご確認ください」のような逃げ文は禁止
     JSONキー: title, conclusion, merits, demerits, compatibility, spec_rows, faq, summary"""
         data = {}
-        for gen in [self._generate_with_groq, self._generate_with_github_models, self._generate_with_gemini, self._generate_with_openrouter]:
+        for gen in [self._generate_with_gemini]*3:
             try:
                 text = gen(prompt)
                 if text:
@@ -276,40 +276,6 @@ class ArticleGenerator:
         errors = validate_quality(title or "", html_content or html or "", categories, existing_titles)
         return (len(errors) == 0, errors)
 
-    def _generate_with_groq(self, prompt: str) -> Optional[str]:
-        api_key = os.environ.get("GROQ_API_KEY")
-        if not api_key:
-            return None
-        
-        url = "https://api.groq.com/openai/v1/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        }
-        models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "llama3-8b-8192"]
-        sys_msg = "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示されたルールを厳格に守り、日本語で前置き・後書きなしでブログ本文のみを出力してください。"
-        
-        for model in models:
-            payload = {
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": sys_msg},
-                    {"role": "user", "content": prompt}
-                ],
-                "temperature": 0.7
-            }
-            try:
-                res = requests.post(url, headers=headers, json=payload, timeout=30)
-                if res.status_code == 200:
-                    text = res.json()["choices"][0]["message"]["content"]
-                    if text and len(text.strip()) > 200:
-                        return text.strip()
-                else:
-                    print(f"Groq API ({model}) status: {res.status_code}")
-            except Exception as e:
-                print(f"Groq API ({model}) error: {e}")
-        return None
-
     def _generate_with_gemini(self, prompt: str) -> Optional[str]:
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
@@ -345,96 +311,6 @@ class ArticleGenerator:
             except Exception as e:
                 print(f"Gemini API ({model_name}) error: {e}")
         return None
-
-    def _generate_with_github_models(self, prompt: str) -> Optional[str]:
-        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-        if not token:
-            return None
-        
-        url = "https://models.inference.ai.azure.com/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": "gpt-4o-mini",
-            "messages": [
-                {"role": "system", "content": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示されたルールを厳格に守り、日本語で前置き・後書きなしでブログ本文のみを出力してください。"},
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.7
-        }
-        resp = requests.post(url, headers=headers, json=payload, timeout=30)
-        if resp.status_code == 200:
-            try:
-                return resp.json()["choices"][0]["message"]["content"]
-            except (KeyError, IndexError):
-                return None
-        else:
-            print(f"GitHub Models API returned status {resp.status_code}: {resp.text}")
-        return None
-
-    def _generate_with_openrouter(self, prompt: str) -> Optional[str]:
-        api_key = os.environ.get("OPENROUTER_API_KEY")
-        if not api_key:
-            return None
-        
-        url = "https://openrouter.ai/api/v1/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": "google/gemma-2-9b-it:free",
-            "messages": [
-                {"role": "system", "content": "あなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。指示された厳格なルールを守り、余計な解説を一切含まない日本語ブログ本文のみを出力します。"},
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.7
-        }
-        resp = requests.post(url, headers=headers, json=payload, timeout=30)
-        if resp.status_code == 200:
-            data = resp.json()
-            try:
-                return data["choices"][0]["message"]["content"]
-            except KeyError:
-                return None
-        else:
-            print(f"OpenRouter API returned status {resp.status_code}: {resp.text}")
-        return None
-
-    def _generate_with_huggingface(self, prompt: str) -> Optional[str]:
-        api_key = os.environ.get("HF_API_KEY") or os.environ.get("HF_TOKEN")
-        if not api_key:
-            return None
-        
-        model_id = "Qwen/Qwen2.5-72B-Instruct"
-        url = f"https://api-inference.huggingface.co/models/{model_id}"
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "inputs": f"<|im_start|>system\nあなたはモノに並々ならぬこだわりを持つ個人ブロガーです。商品のスペック説明は最小限にし、この商品を導入したことで日常がどう劇的に変わったかというライフスタイルへの変化（ベネフィット）を、熱量と独自の視点で語ってください。他人事の解説調ではなく、書き手の顔が見える一人称の熱い語り口で執筆してください。日本語で余計な前置きや後書きなしに、本文のみを出力します。<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n",
-            "parameters": {
-                "max_new_tokens": 1500,
-                "temperature": 0.7
-            }
-        }
-        resp = requests.post(url, headers=headers, json=payload, timeout=45)
-        if resp.status_code == 200:
-            data = resp.json()
-            try:
-                text = data[0]["generated_text"]
-                if "assistant\n" in text:
-                    return text.split("assistant\n")[-1]
-                return text
-            except (KeyError, IndexError):
-                return None
-        else:
-            print(f"Hugging Face API returned status {resp.status_code}: {resp.text}")
-        return None
-
 
 ALLOWED_CATEGORIES = ["生活家電","キッチン用品","収納・整理","掃除・洗濯","美容・健康","ガジェット","睡眠・寝具","ペット用品","旅行用品","子育て用品","暮らしの雑貨"]
 BANNED_TITLE = ["購入前に知っておきたい","実用アイテム","スペック・デメリット・価格","のスペックと使い心地"]

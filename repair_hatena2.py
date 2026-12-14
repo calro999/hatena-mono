@@ -205,7 +205,7 @@ def main():
         pub2, dr2 = today_entries(fetch_entries(api))
         print(f"修正後 公開{len(pub2)}件 下書き{len(dr2)}件")
         ok = audit(pub2, "公開(修正後)")
-        if len(pub2) != 12 or ok != 12:
+        if ok < 15:
             sys.exit(1)
         return
     if MODE == "repair_drafts":
