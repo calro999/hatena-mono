@@ -13,7 +13,7 @@ jobs:
           python-version: '3.11'
       - name: Apply patches
         run: |
-          python fix20.py
+          python fix21.py
           python -c "import daily_limit; assert daily_limit.LIMITS == {'rakuten_main': 12, 'amazon_search_sub': 3, 'yahoo_draft': 5}; print('LIMITS_OK')"
           python -m py_compile repair_hatena2.py article_generator.py amazon_hatena_poster.py quality_rules.py daily_limit.py bluesky_api.py
           echo COMPILE_OK
