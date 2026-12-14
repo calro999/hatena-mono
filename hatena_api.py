@@ -83,22 +83,20 @@ class HatenaAPI:
                 res_xml = response.read()
                 root = ET.fromstring(res_xml)
                 
-                # Correct XML Namespace handling in ElementTree
-                # Since root tag is {http://www.w3.org/2005/Atom}entry, tags inside also use this namespace.
-                ns_atom = "{http://www.w3.org/2005/Atom}"
-                
-                content_el = root.find(f'{ns_atom}content')
-                if content_el is not None:
-                    img_url = content_el.get('src')
-                    if img_url:
-                        print(f"Image uploaded successfully. URL: {img_url}")
+                for elem in root.iter():
+                    if elem.tag.endswith('imageurl') and elem.text:
+                        img_url = elem.text.strip()
+                        print(f"Image uploaded successfully (imageurl). URL: {img_url}")
                         return img_url
-                        
-                for link in root.findall(f'{ns_atom}link'):
-                    if 'image' in (link.get('type') or ''):
-                        img_url = link.get('href')
-                        print(f"Image uploaded successfully. URL: {img_url}")
+                    if elem.tag.endswith('content') and elem.get('src'):
+                        img_url = elem.get('src')
+                        print(f"Image uploaded successfully (content). URL: {img_url}")
                         return img_url
+                    if elem.tag.endswith('link') and 'image' in (elem.get('type') or ''):
+                        img_url = elem.get('href')
+                        if img_url:
+                            print(f"Image uploaded successfully (link). URL: {img_url}")
+                            return img_url
             
             print("Warning: Could not parse image URL from Fotolife response.")
             return None
