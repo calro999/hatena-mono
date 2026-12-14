@@ -44,11 +44,9 @@ def load_daily_counts() -> dict:
             pass
     actual_pub = _count_actual_public_today()
     if actual_pub >= 0:
-        # 公開実件数が上限(12)未満なら、削除後の自動補充を許可するため実件数に合わせる
         total_pub_limit = LIMITS["rakuten_main"] + LIMITS["amazon_search_sub"]
-        if actual_pub < total_pub_limit:
-            data["rakuten_main"] = min(actual_pub, LIMITS["rakuten_main"])
-            data["amazon_search_sub"] = max(0, actual_pub - LIMITS["rakuten_main"])
+        data["rakuten_main"] = min(actual_pub, LIMITS["rakuten_main"])
+        data["amazon_search_sub"] = min(LIMITS["amazon_search_sub"], max(0, actual_pub - LIMITS["rakuten_main"]))
     return data
 
 
