@@ -188,6 +188,9 @@ _orig_validate_quality = validate_quality
 def validate_quality(*args, **kwargs):
     errs = list(_orig_validate_quality(*args, **kwargs) or [])
     html = args[1] if len(args) > 1 else kwargs.get("html", "")
+    title = args[0] if args else kwargs.get("title", "")
+    if __import__("re").search(r"「[^」]{16,}」", title or ""):
+        errs = errs + ["タイトルに長い商品名の引用（テンプレ）"]
     if "['" in html or '["' in html:
         errs = errs + ["リスト表記が本文に混入"]
     return errs
