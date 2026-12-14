@@ -136,6 +136,43 @@ def main():
             print(f"Rakuten API error: {e}")
 
     if not items:
+        for fb_kw in ["家電 人気", "デスク 便利グッズ", "キッチン 便利"]:
+            print(f"Retrying Rakuten API with fallback keyword: '{fb_kw}'...")
+            try:
+                params["keyword"] = fb_kw
+                r = _req.get("https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601", params=params, timeout=15)
+                if r.status_code == 200:
+                    for raw_it in r.json().get("Items", []):
+                        it = raw_it.get("Item", raw_it)
+                        name = it.get("itemName", "")
+                        price_val = it.get("itemPrice", 0)
+                        r_url = it.get("affiliateUrl") or it.get("itemUrl", "")
+                        img_urls = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
+                        r_img = ""
+                        if img_urls and isinstance(img_urls, list):
+                            first_img = img_urls[0]
+                            raw_img = first_img.get("imageUrl", "") if isinstance(first_img, dict) else str(first_img)
+                            r_img = raw_img.split("?")[0] if raw_img else ""
+                        if name and r_url:
+                            items.append({
+                                "asin": it.get("itemCode", ""),
+                                "title": name,
+                                "clean_title": name[:45],
+                                "brand": it.get("shopName", "楽天市場"),
+                                "model": "",
+                                "price": f"￥{int(price_val):,}" if price_val else "",
+                                "url": r_url,
+                                "rakuten_url": r_url,
+                                "image_url": r_img,
+                                "category": fb_kw.split()[0],
+                                "features": [f"価格: {int(price_val):,}円" if price_val else "楽天市場正規取扱店"],
+                            })
+                    if items:
+                        break
+            except Exception as e:
+                print(f"Fallback Rakuten API error: {e}")
+
+    if not items:
         print("Error: No Rakuten items fetched. Exiting without Amazon fallback.")
         sys.exit(1)
         
