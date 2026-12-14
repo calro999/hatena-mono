@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "audit / repair / verify"
+        description: "faq / audit / repair / verify"
         required: true
-        default: "audit"
+        default: "faq"
         type: choice
-        options: [audit, repair, verify]
+        options: [faq, audit, repair, verify]
 
 permissions:
   contents: read
@@ -39,5 +39,5 @@ jobs:
           AMAZON_ASSOCIATE_TAG: ${{ secrets.AMAZON_ASSOCIATE_TAG }}
           YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
         run: |
-          python -m py_compile emergency_20261215.py affiliate_browser.py
-          python emergency_20261215.py
+          python -m py_compile emergency_20261215.py emergency_run.py affiliate_browser.py
+          python emergency_run.py
