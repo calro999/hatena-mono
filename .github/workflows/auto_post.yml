@@ -2,8 +2,8 @@ name: Hatena Blog Auto Poster (Rakuten & Yahoo Hybrid)
 
 on:
   schedule:
-    # 30分間隔（毎時5分・35分）で高頻度トリガー（1回2記事投稿のため、cronが一部スキップされても1日20〜30記事以上を確実に達成）
-    - cron: '5,35 * * * *'
+    # JST 06:00〜23:00 (UTC 21:00〜14:00) の毎時5分に実行（日次上限12件：楽天メイン9 + Amazon検索結果末尾リンク3）
+    - cron: '5 0-14,21-23 * * *'
   workflow_dispatch:
     inputs:
       search_keywords:

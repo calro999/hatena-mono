@@ -117,7 +117,7 @@ class DraftArticleFormatter:
             <span style="font-size: 0.9em; margin-right: 6px;">🛒</span> Yahoo!で見る
         </a>
         <a href="{amazon_url}" target="_blank" rel="noopener noreferrer" style="flex: 1 1 240px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #ff9900 0%, #e68a00 100%); color: #ffffff; font-size: 1.1em; font-weight: bold; text-decoration: none; padding: 14px 24px; border-radius: 50px; box-shadow: 0 4px 12px rgba(255, 153, 0, 0.3); transition: transform 0.2s ease;">
-            <span style="font-size: 0.9em; margin-right: 6px;">📦</span> Amazonで見る
+            <span style="font-size: 0.9em; margin-right: 6px;">📦</span> Amazonで検索結果を見る
         </a>
     </div>"""
         
@@ -202,6 +202,8 @@ class DraftArticleFormatter:
         # 確実に実在するYahoo画像【3枚のみ】を配置（HTMLコメントは完全排除）
         html = f"""<div style="font-family: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; line-height: 2.0; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #fcfcfd; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
 
+    <p style="font-size: 0.82em; color: #64748b; margin: 0 0 16px 0;">※PR：本記事はアフィリエイトプログラムを利用して商品を紹介しています。</p>
+
     <div style="background-color: #f3f0f8; border-left: 6px solid #6c5ce7; padding: 25px 20px; border-radius: 6px; margin-bottom: 35px;">
         <p style="font-size: 1.15em; font-weight: bold; color: #4834d4; margin-top: 0; margin-bottom: 10px;">{hook_p1}</p>
         <p style="font-size: 1.05em; margin-bottom: 10px;">{hook_p2}</p>
@@ -251,13 +253,6 @@ class DraftArticleFormatter:
     {build_cta_buttons(cta_text_3)}
 
     {ext_link_html}
-
-    <div style="margin-top: 60px; padding: 20px; border-top: 1px dashed #ced6e0; text-align: center;">
-        <p style="font-size: 0.85em; color: #a4b0be; margin: 0;">
-            ※本記事はプロモーションを含みます。<br>
-            ※リンク先はアフィリエイトプログラムを利用して商品を紹介しています。
-        </p>
-    </div>
 
 </div>"""
 

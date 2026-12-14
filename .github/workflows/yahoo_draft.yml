@@ -2,8 +2,8 @@ name: Yahoo Draft Article Generator
 
 on:
   schedule:
-    # 毎時実行（1時間おきに実行して下書きを確実に大量ストック）
-    - cron: '17 * * * *'
+    # 毎日 JST 08:17 (UTC 23:17) に1回実行し、Yahoo厳選商品の下書きを3件作成（合計15件/日の内数）
+    - cron: '17 23 * * *'
   workflow_dispatch:
     inputs:
       num_drafts:

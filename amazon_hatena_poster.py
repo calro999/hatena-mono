@@ -217,7 +217,19 @@ def main():
             target_item["rakuten_url"] = rakuten_url
 
         # 画像は楽天から取得した実商品画像を最優先で使用（Unsplashの404画像を回避）
-        uploaded_image_url = rakuten_img
+        def _verify_img(url: str) -> bool:
+            if not url or not url.startswith("http"):
+                return False
+            try:
+                import requests as _r
+                resp = _r.head(url, timeout=5, allow_redirects=True)
+                if resp.status_code == 405:
+                    resp = _r.get(url, timeout=5, stream=True, allow_redirects=True)
+                return resp.status_code == 200 and resp.headers.get("Content-Type", "").lower().startswith("image/")
+            except Exception:
+                return False
+
+        uploaded_image_url = rakuten_img if _verify_img(rakuten_img) else ""
         if not uploaded_image_url:
             eyecatch_path = "eyecatch.png"
             img_gen.generate_eyecatch(
@@ -227,8 +239,12 @@ def main():
                 category=target_item.get('category')
             )
             uploaded_image_url = hatena_client.upload_image_to_fotolife(eyecatch_path)
-            if not uploaded_image_url:
-                uploaded_image_url = target_item.get('image_url') or ""
+            if not _verify_img(uploaded_image_url):
+                fallback_img = target_item.get('image_url') or ""
+                uploaded_image_url = fallback_img if _verify_img(fallback_img) else ""
+        if not uploaded_image_url:
+            print(f"Skipping '{clean_title}': No verified image URL available.")
+            continue
 
         cat_type = article_gen.detect_category_type(target_item)
         categories = article_gen.extract_categories_and_tags(target_item, cat_type)
