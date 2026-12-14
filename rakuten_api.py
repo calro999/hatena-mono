@@ -161,7 +161,7 @@ class RakutenAPI:
         """楽天商品検索APIから最新・人気アイテムを取得"""
         if not self.app_id or self.app_id.startswith("DUMMY"):
             print("Rakuten App ID not set. Using local mock items for testing.")
-            return self._get_mock_items(keyword)
+            return []
 
         print(f"Searching Rakuten Ichiba for keyword: '{keyword}'...")
         base_url = "https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20260401"

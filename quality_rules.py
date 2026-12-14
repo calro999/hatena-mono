@@ -184,7 +184,7 @@ def _validate_quality_legacy(title, html, categories=None, existing_titles=None)
     return errors
 
 
-_orig_validate_quality = validate_quality
+_orig_validate_quality=_validate_quality_legacy
 def _validate_quality_legacy(*args, **kwargs):
     errs = list(_orig_validate_quality(*args, **kwargs) or [])
     html = args[1] if len(args) > 1 else kwargs.get("html", "")
@@ -195,7 +195,7 @@ def _validate_quality_legacy(*args, **kwargs):
         errs = errs + ["リスト表記が本文に混入"]
     return errs
 
-_orig_validate=validate_quality
+_orig_validate=_validate_quality_legacy
 def _validate_quality_legacy(title,html,categories=None,existing_titles=None):
     errs=list(_orig_validate(title,html,categories,existing_titles))
     for w in ["の選び方","暮らしが整う","使ってみた","買ってよかった","愛用しています"]:

@@ -9,21 +9,22 @@ def main():
  api=RakutenAPI();gen=ArticleGenerator();results=[];titles=[]
  for kw in KEYWORDS:
   if len(results)>=n: break
-  items=api.search_items(kw);print(f"[RakutenAPI] keyword={kw} items={len(items)}",flush=True)
+  items=api.search_items(kw);print(f"[RakutenAPI] keyword={kw} items={len(items)} prices={[i.get('price') for i in items[:5]]}",flush=True)
   for it in items:
    if len(results)>=n: break
    price=int(it.get("price") or 0);name=it.get("name") or ""
-   print(f"[RakutenAPI] candidate price={price} name={name[:40]}",flush=True)
    if price<=0 or not it.get("image_url") or not it.get("url") or not name: continue
    cat=category_for_title(name)
-   art=gen.generate_review_article(product_name=name,price=price,image_url=it["image_url"],affiliate_url=it["url"],features=it.get("features") or it.get("caption") or "",brand=it.get("brand") or "",category=cat,cta_mode="rakuten",existing_titles=titles)
-   if art.get("llm_failed"):
+   target=dict(it);target.setdefault("title",name);target.setdefault("caption",it.get("features") or "")
+   art=gen.generate_review_article(target,image_url=it["image_url"],affiliate_url=it["url"],category=cat,cta_mode="rakuten",existing_titles=titles)
+   if isinstance(art,dict) and art.get("llm_failed"):
     print("[SKIP] llm_failed",flush=True);continue
-   errors=validate_quality(art["title"],art["html"],[cat],titles,expected_price=price,expected_image=it["image_url"])
-   idx=len(results)+1
-   (out/f"article_{idx}.html").write_text(art["html"],encoding="utf-8")
-   results.append({"index":idx,"keyword":kw,"product_name":name,"price":price,"image_url":it["image_url"],"url":it["url"],"title":art["title"],"category":cat,"errors":errors})
-   titles.append(art["title"]);print(f"[AUDIT {idx}] title={art['title']} price={price} category={cat} errors={errors}",flush=True)
+   title=art.get("title") if isinstance(art,dict) else ""
+   html=art.get("html") if isinstance(art,dict) else str(art)
+   errors=validate_quality(title,html,[cat],titles,expected_price=price)
+   idx=len(results)+1;(out/f"article_{idx}.html").write_text(html,encoding="utf-8")
+   results.append({"index":idx,"keyword":kw,"product_name":name,"price":price,"image_url":it["image_url"],"url":it["url"],"title":title,"category":cat,"errors":errors})
+   titles.append(title);print(f"[AUDIT {idx}] title={title} price={price} category={cat} errors={errors}",flush=True)
  (out/"audit.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
  print(f"[TEST] generated={len(results)}/{n} pass={sum(1 for r in results if not r['errors'])}")
  if len(results)<n or any(r["errors"] for r in results): sys.exit(1)

@@ -33,7 +33,7 @@ def _count_actual_public_today() -> int:
 
 def load_daily_counts() -> dict:
     today = _today_jst()
-    data = {"date": today, "rakuten_main": 15, "amazon_search_sub": 0, "yahoo_draft": 5}
+    data = {"date": today, "rakuten_main": 0, "amazon_search_sub": 0, "yahoo_draft": 0}
     if os.path.exists(DAILY_FILE):
         try:
             with open(DAILY_FILE, "r", encoding="utf-8") as f:
