@@ -1,8 +1,8 @@
 name: Hatena Blog Auto Poster (Rakuten & Yahoo Hybrid)
 on:
   schedule:
-    # JST 09:05-23:05 毎時5分 = 15件/日・60分間隔（600秒以上）。全て楽天主役、Amazonは検索ボタン1つのみ
-    - cron: '5 0-14 * * *'
+    # JST 09:05-16:40 35分ごと16トリガー。実投稿はdaily_limitが前回から30分+0-10分揺らぎを保証、公開MAX15件/日(JST)。Yahoo下書きと同一concurrencyで直列化
+    - cron: '5,40 0-7 * * *'
   workflow_dispatch:
     inputs:
       search_keywords:
@@ -10,12 +10,21 @@ on:
         required: false
         default: ''
       test_draft:
-        description: '検証用下書きモード（trueで下書き保存・日次カウンタ非加算）'
+        description: '検証用下書きモード（trueで下書き保存・下書き枠5件に加算）'
         required: false
         default: 'false'
+env:
+  HATENA_DAILY_MAX_POSTS: '15'
+  YAHOO_DAILY_MAX_DRAFTS: '5'
+  MIN_POST_INTERVAL_SEC: '1800'
+  POST_JITTER_MAX_SEC: '600'
+concurrency:
+  group: hatena-posting
+  cancel-in-progress: false
 jobs:
   auto-post:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
@@ -34,20 +43,19 @@ jobs:
           RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
           RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
           RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HATENA_ID: ${{ secrets.HATENA_ID }}
-          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
-          AMAZON_ASSOCIATE_TAG: ${{ secrets.AMAZON_ASSOCIATE_TAG }}
-          SEARCH_KEYWORDS: ${{ github.event.inputs.search_keywords }}
-          TEST_DRAFT: ${{ github.event.inputs.test_draft }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HATENA_BLOG_DOMAIN: ${{ secrets.HATENA_BLOG_DOMAIN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SEARCH_KEYWORDS: ${{ inputs.search_keywords }}
+          TEST_DRAFT: ${{ inputs.test_draft || 'false' }}
         run: python amazon_hatena_poster.py
-      - name: Commit daily count and posted items
+      - name: Commit state updates
         if: always()
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git add daily_count.json posted_items.json || true
-          git diff --cached --quiet || git commit -m 'chore: update daily count [skip ci]'
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add daily_posts.json posted_items.json || true
+          git diff --cached --quiet || git commit -m "chore: update daily count and posted cache [skip ci]"
+          git pull --rebase origin main || true
           git push || true
