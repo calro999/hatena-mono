@@ -182,3 +182,13 @@ def validate_quality(title, html, categories=None, existing_titles=None):
             if c not in ALLOWED_CATEGORIES:
                 errors.append(f"許可外カテゴリー: {c}")
     return errors
+
+
+_orig_validate_quality = validate_quality
+def validate_quality(*args, **kwargs):
+    ok, errs = _orig_validate_quality(*args, **kwargs)
+    html = args[1] if len(args) > 1 else kwargs.get("html", "")
+    if "['" in html or '["' in html:
+        errs = list(errs) + ["リスト表記が本文に混入"]
+        ok = False
+    return ok, errs

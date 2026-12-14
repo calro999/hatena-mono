@@ -204,12 +204,25 @@ class ArticleGenerator:
                 "summary": f"画像で気になり、価格に納得でき、性能が自分の使い方に合うなら、{keyword or cat}の有力な候補になります。デメリットも含めて検討してみてください。",
             }
         llm_title = (data.get("title") or "").strip()
+        product["llm_failed"] = bool(data.get("_fallback")) or len(llm_title) < 12
+        def _flat(v):
+            import ast as _ast
+            if isinstance(v, str):
+                v = v.strip()
+                if v.startswith("["):
+                    try: v = _ast.literal_eval(v)
+                    except Exception: return [v]
+                else: return [v] if v else []
+            out = []
+            for x in (v or []):
+                out.extend(_flat(x) if isinstance(x, str) and x.strip().startswith("[") else [str(x)])
+            return [x for x in out if x and x.strip()]
         if llm_title and not _re.search(r"[0-9,]+円|20\\d\\d[-/年]", llm_title) and len(llm_title) >= 12:
             product["generated_title"] = llm_title[:80]
         def esc(s):
             return _html.escape(str(s or ""))
-        merits = data.get("merits") or []
-        demerits = data.get("demerits") or []
+        merits = _flat(data.get("merits") or [])
+        demerits = _flat(data.get("demerits") or [])
         spec_rows = []
         for row in (data.get("spec_rows") or []):
             if isinstance(row, dict):
