@@ -252,6 +252,13 @@ def main():
             r_cta = f'<div style="text-align:center;margin:24px 0;"><a href="{target_item["rakuten_url"]}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#bf0000;color:#fff;font-weight:bold;padding:12px 28px;border-radius:6px;text-decoration:none;">楽天市場で詳細を見る（{target_item.get("price", "")}）</a></div>'
             article_content = article_content + "\n" + r_cta
 
+        # CTAリンクを最大3箇所に制限
+        import re as _re
+        _cta_matches = list(_re.finditer(r'<a[^>]+(?:amazon\.co\.jp|rakuten\.co\.jp)[^>]*>.*?</a>', article_content, flags=_re.DOTALL))
+        if len(_cta_matches) > 3:
+            for m in reversed(_cta_matches[3:]):
+                inner = _re.sub(r'<[^>]+>', '', m.group(0))
+                article_content = article_content[:m.start()] + inner + article_content[m.end():]
         passed, val_errors = article_gen.validate_article(
             title=title,
             html_content=article_content,
