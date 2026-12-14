@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Wrapper: scope + fixes. MODE=faq/repair/verify/audit."""
-import os, re, json, html, urllib.request, urllib.parse
+import os, re, json, html, time, urllib.request, urllib.parse
 ORIGINAL_MODE = os.environ.get("MODE", "audit")
 import emergency_20261215 as em
+em.BANNED += ["私", "卒業", "劇的", "物足りない", "丸い鉄板じゃない", "バカ騒ぎ"]
 _orig_issues = em.issues
 def issues(title, content):
     iss, counts = _orig_issues(title, content)
@@ -43,7 +44,7 @@ def clean_name(name):
     s = re.sub(r"[。、・…]+", " ", s).strip(" ｜|")
     return s[:30] or "暮らしのアイテム"
 def new_title(name, old):
-    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品名または用途を含む独自キャッチコピー。商品名:" + name + "\n旧タイトル:" + old)
+    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし、私・卒業・劇的禁止、誇張語なし、商品名または用途を含む独自キャッチコピー。商品名:" + name + "\n旧タイトル:" + old)
     t = out.strip().splitlines()[0].strip(" 「」\"'") if out.strip() else ""
     if 15 <= len(t) <= 60 and not [b for b in em.BANNED if b in t] and not re.search(r"\d[\d,]*円", t): return t
     phrases = ["置き場所と使い方で選ぶポイント", "サイズと仕様を先に押さえる選び方", "毎日の手間を減らす仕様チェック", "使う場面に合わせた機能の見どころ", "購入前に比べたい仕様と使い勝手", "暮らしに取り入れる前の確認ポイント"]
@@ -67,14 +68,25 @@ def fix_amazon_secondary(content, name):
     rak_hrefs = [h for h in em.hrefs(content) if "rakuten.co.jp" in h or "a.r10.to" in h]
     yahoo_aff = [h for h in em.hrefs(content) if re.match(r"https?://yahoo\.jp/", h)]
     if not rak_hrefs and not yahoo_aff:
+        items = []
         try:
             from rakuten_api import RakutenAPI
             api = RakutenAPI(os.environ.get("RAKUTEN_APP_ID", ""), os.environ.get("RAKUTEN_ACCESS_KEY", ""), os.environ.get("RAKUTEN_AFFILIATE_ID", ""))
-            items = api.search_items(clean_name(name), hits=5) or []
+            words = clean_name(name).split()
+            keywords = [" ".join(words[:3]), " ".join(words[:2]), clean_name(name)[:20]]
+            for kw in dict.fromkeys(k for k in keywords if k):
+                for attempt in range(3):
+                    try:
+                        found = api.search_items(kw, hits=5) or []
+                    except Exception as ex:
+                        print("RAKUTEN_API_ERROR", kw, ex); found = []
+                    found = [it for it in found if int(it.get("itemPrice") or 0) > 0 and (it.get("affiliateUrl") or it.get("itemUrl"))]
+                    print("RAKUTEN_API_ITEMS", len(found), kw)
+                    if found: items = found; break
+                    time.sleep(5)
+                if items: break
         except Exception as ex:
-            print("RAKUTEN_API_ERROR", ex); items = []
-        items = [it for it in items if int(it.get("itemPrice") or 0) > 0 and (it.get("affiliateUrl") or it.get("itemUrl"))]
-        print("RAKUTEN_API_ITEMS", len(items), clean_name(name))
+            print("RAKUTEN_API_ERROR", ex)
         if items:
             it = items[0]; pname = it.get("itemName", ""); price = int(it["itemPrice"])
             url = it.get("affiliateUrl") or it.get("itemUrl")
@@ -89,9 +101,7 @@ em.fix_amazon_secondary = fix_amazon_secondary
 _orig_fix_yahoo = em.fix_yahoo
 def fix_yahoo(content):
     content, ok = _orig_fix_yahoo(content)
-    if ok:
-        # Yahoo articles too: Amazon must be one secondary search button only
-        content = fix_amazon_secondary(content, product_name(content, ""))
+    if ok: content = fix_amazon_secondary(content, product_name(content, ""))
     return content, ok
 em.fix_yahoo = fix_yahoo
 _orig_targets = em.targets
