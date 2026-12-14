@@ -1,97 +1,53 @@
 name: Hatena Blog Auto Poster (Rakuten & Yahoo Hybrid)
-
 on:
   schedule:
-    # JST 06:00〜23:00 (UTC 21:00〜14:00) の毎時5分に実行（日次上限12件：楽天メイン9 + Amazon検索結果末尾リンク3）
-    - cron: '5 0-14,21-23 * * *'
+    # JST 09:05-23:05 毎時5分 = 15件/日・60分間隔（600秒以上）。全て楽天主役、Amazonは検索ボタン1つのみ
+    - cron: '5 0-14 * * *'
   workflow_dispatch:
     inputs:
       search_keywords:
         description: '検索キーワード（空欄ならランダム自動選定）'
         required: false
         default: ''
-      post_platform:
-        description: '投稿プラットフォーム（空欄なら自動交互ローテーション、rakuten または yahoo）'
-        required: false
-        default: ''
       test_draft:
         description: '検証用下書きモード（trueで下書き保存・日次カウンタ非加算）'
         required: false
         default: 'false'
-
 jobs:
   auto-post:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      models: read
-
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-      with:
-        persist-credentials: true
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
-        cache: 'pip'
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        playwright install chromium --with-deps
-
-    - name: Install Japanese fonts
-      run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq fonts-noto-cjk >/dev/null 2>&1
-
-    - name: Run Auto Poster
-      env:
-        # Rakuten API Credentials
-        RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
-        RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
-        RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
-
-        # Yahoo API Credentials & Session Cookies
-        YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
-        YAHOO_CLIENT_SECRET: ${{ secrets.YAHOO_CLIENT_SECRET }}
-        YAHOO_AFFILIATE_ID: ${{ secrets.YAHOO_AFFILIATE_ID }}
-        YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
-
-        # Hatena API Settings
-        HATENA_ID: ${{ secrets.HATENA_ID }}
-        HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
-        HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
-
-        # Bluesky Settings
-        BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE || 'mikke-hobby.bsky.social' }}
-        BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-
-        # Search Keywords & Platform selection
-        SEARCH_KEYWORDS: ${{ github.event.inputs.search_keywords || '' }}
-        POST_PLATFORM: ${{ github.event.inputs.post_platform || '' }}
-        TEST_DRAFT: ${{ github.event.inputs.test_draft || 'false' }}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      run: |
-        python amazon_hatena_poster.py
-
-    - name: Commit and push posted cache and mode state
-      run: |
-        git config --local user.email "github-actions[bot]@users.noreply.github.com"
-        git config --local user.name "github-actions[bot]"
-        git add posted_cache.txt post_mode.txt daily_posts.json || true
-        if ! git diff --cached --quiet; then
-          git commit -m "chore: update posted cache & mode [skip ci]"
-          git pull --rebase origin HEAD:${{ github.ref }} || git pull --rebase origin main || true
-          git push origin HEAD:${{ github.ref }} || git push origin main || true
-        else
-          echo "No changes in cache or mode."
-        fi
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+      - name: Run auto poster
+        env:
+          RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
+          RAKUTEN_ACCESS_KEY: ${{ secrets.RAKUTEN_ACCESS_KEY }}
+          RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          AMAZON_ASSOCIATE_TAG: ${{ secrets.AMAZON_ASSOCIATE_TAG }}
+          SEARCH_KEYWORDS: ${{ github.event.inputs.search_keywords }}
+          TEST_DRAFT: ${{ github.event.inputs.test_draft }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python amazon_hatena_poster.py
+      - name: Commit daily count and posted items
+        if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add daily_count.json posted_items.json || true
+          git diff --cached --quiet || git commit -m 'chore: update daily count [skip ci]'
+          git push || true
