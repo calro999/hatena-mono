@@ -190,7 +190,7 @@ class ArticleGenerator:
         if not data or not data.get("conclusion"):
             feat_text = "、".join([str(f) for f in feats[:3]]) if feats else (keyword or cat)
             data = {
-                "title": "",
+                "title": "", "_fallback": True,
                 "conclusion": f"{keyword or cat}を探している人、毎日の手間を減らしたい人に向いている一方、設置スペースや使い方の条件が合わない人には向いていない商品です。性能と価格のバランスを見て判断するのがおすすめです。",
                 "merits": [f"{feat_text}という特徴が、毎日の使い勝手をラクにしてくれる", "操作や扱いがシンプルで、初めてでも迷いにくい", "価格に対して性能のバランスが良く、長く使いやすい"],
                 "demerits": ["設置や保管にはある程度のスペースが必要", "細かい好みや条件によっては合わない場合がある"],

@@ -134,6 +134,8 @@ def generate_one(slot, existing_titles, used_names, seed):
                        "cta_mode": "amazon" if slot == "amazon" else "rakuten", "existing_titles": existing_titles}
             title = gen.generate_title(product, existing_titles=existing_titles)
             html = gen.generate_review_article(product, image_url=product["image_url"])
+            if product.get("llm_failed"):
+                print("LLM failed, skip product"); continue
             if product.get("generated_title"):
                 title = product["generated_title"]
             errors = validate_quality(title, html, [product["category"]], existing_titles)
