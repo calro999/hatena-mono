@@ -43,7 +43,7 @@ def clean_name(name):
     s = re.sub(r"[。、・…]+", " ", s).strip(" ｜|")
     return s[:30] or "暮らしのアイテム"
 def new_title(name, old):
-    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし(私が/変えた話/してしまった話等禁止)、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品名または用途を含む独自キャッチコピー。商品名:" + name + "\n旧タイトル:" + old)
+    out = gemini("次の商品記事のタイトルを1つだけ出力。条件:15字以上60字以内、価格なし、体験談表現なし、誇張語なし(極上/衝撃/究極/没入感/最高の/劇的/圧倒的/快感禁止)、商品名または用途を含む独自キャッチコピー。商品名:" + name + "\n旧タイトル:" + old)
     t = out.strip().splitlines()[0].strip(" 「」\"'") if out.strip() else ""
     if 15 <= len(t) <= 60 and not [b for b in em.BANNED if b in t] and not re.search(r"\d[\d,]*円", t): return t
     phrases = ["置き場所と使い方で選ぶポイント", "サイズと仕様を先に押さえる選び方", "毎日の手間を減らす仕様チェック", "使う場面に合わせた機能の見どころ", "購入前に比べたい仕様と使い勝手", "暮らしに取り入れる前の確認ポイント"]
@@ -62,11 +62,11 @@ def fix_faq(content, name):
 em.fix_faq = fix_faq
 _orig_fix_amazon = em.fix_amazon_secondary
 def fix_amazon_secondary(content, name):
-    # markdown Amazon links -> remove (HTML secondary added below)
     content = re.sub(r"\[[^\]]*Amazon[^\]]*\]\(https?://[^)]*amazon\.co\.jp[^)]*\)", "", content)
     content = _orig_fix_amazon(content, name)
-    if "rakuten.co.jp" not in content and "a.r10.to" not in content:
-        # Rakuten-base rebuild: product data from Rakuten API only
+    rak_hrefs = [h for h in em.hrefs(content) if "rakuten.co.jp" in h or "a.r10.to" in h]
+    yahoo_aff = [h for h in em.hrefs(content) if re.match(r"https?://yahoo\.jp/", h)]
+    if not rak_hrefs and not yahoo_aff:
         try:
             from rakuten_api import RakutenAPI
             api = RakutenAPI(os.environ.get("RAKUTEN_APP_ID", ""), os.environ.get("RAKUTEN_ACCESS_KEY", ""), os.environ.get("RAKUTEN_AFFILIATE_ID", ""))
@@ -79,14 +79,21 @@ def fix_amazon_secondary(content, name):
             it = items[0]; pname = it.get("itemName", ""); price = int(it["itemPrice"])
             url = it.get("affiliateUrl") or it.get("itemUrl")
             imgs = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
-            img = ""
-            if imgs: img = imgs[0].get("imageUrl", "") if isinstance(imgs[0], dict) else str(imgs[0])
+            img = imgs[0].get("imageUrl", "") if imgs and isinstance(imgs[0], dict) else (str(imgs[0]) if imgs else "")
             box = f'<div class="product-box"><p>商品名: {html.escape(pname)}</p><p>価格: {price:,}円</p>'
             if img: box += f'<p><img src="{html.escape(img, quote=True)}" alt="{html.escape(clean_name(pname), quote=True)}"></p>'
             box += f'<p><a href="{html.escape(url, quote=True)}" target="_blank" rel="nofollow sponsored noopener">楽天市場で価格と在庫をチェック</a></p></div>\n'
             content = box + content
     return content
 em.fix_amazon_secondary = fix_amazon_secondary
+_orig_fix_yahoo = em.fix_yahoo
+def fix_yahoo(content):
+    content, ok = _orig_fix_yahoo(content)
+    if ok:
+        # Yahoo articles too: Amazon must be one secondary search button only
+        content = fix_amazon_secondary(content, product_name(content, ""))
+    return content, ok
+em.fix_yahoo = fix_yahoo
 _orig_targets = em.targets
 def scoped_targets(entries):
     pub14, drafts, pub13, future = _orig_targets(entries)
