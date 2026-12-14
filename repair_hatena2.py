@@ -181,7 +181,7 @@ def main():
                 keep[idx] = e; existing_titles.append(e["title"])
                 print(f"KEEP [{idx}] slot={slot} {e['title']}")
         used = set(); repaired = []
-        for idx in range(12):
+        for idx in range(15):
             if idx in keep:
                 continue
             slot = slots[idx]
