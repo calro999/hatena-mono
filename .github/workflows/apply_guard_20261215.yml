@@ -1,0 +1,54 @@
+name: Apply Guard 20261215
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Apply and verify
+        run: |
+          pip install -q -r requirements.txt || pip install -q requests
+          python fix_20261215_guard.py
+          python - <<'PY'
+          import pathlib
+          p = pathlib.Path('hatena_api.py'); s = p.read_text(encoding='utf-8')
+          s = s.replace('return None\n        _slot', 'return False\n        _slot')
+          if 'record_post(_slot)' not in s:
+              s = s.replace('print(f"Entry posted successfully', 'daily_limit.record_post(_slot)\n                print(f"Entry posted successfully', 1)
+          # guard abort must return False (bool API)
+          s = s.replace("print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return None", "print('[GUARD] post_entry aborted by daily MAX', _slot)\n            return False")
+          p.write_text(s, encoding='utf-8')
+          print('record_post present:', 'record_post(_slot)' in s)
+          PY
+          python -m py_compile daily_limit.py hatena_api.py quality_rules.py amazon_hatena_poster.py draft_poster.py test_generate.py
+          python - <<'PY'
+          import daily_limit, quality_rules
+          print('LIMITS', daily_limit.LIMITS, 'MIN', daily_limit.MIN_POST_INTERVAL_SEC, 'JITTER', daily_limit.POST_JITTER_MAX_SEC)
+          assert daily_limit.LIMITS['rakuten_main'] == 15 and daily_limit.LIMITS['yahoo_draft'] == 5
+          assert daily_limit.MIN_POST_INTERVAL_SEC >= 1800
+          print('counts', daily_limit.load_counts())
+          for t in ['絶望した私が取り戻した話', 'ケトルを変えてから自由になった話', '劇的に変わる朝']:
+              iss = quality_rules.title_issues(t); print(t, iss); assert iss, t
+          PY
+          grep -rn "reviewCount.*< *30\|reviewAverage.*< *4" amazon_hatena_poster.py draft_poster.py || echo 'no review thresholds'
+          git checkout -- .github/workflows || true
+      - name: Commit
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -A -- ':!.github/workflows'
+          git diff --cached --stat
+          if ! git diff --cached --quiet; then
+            git commit -m "fix: hatena 15+yahoo5 daily MAX, 30min+jitter guard, experience title bans, remove review thresholds [skip ci]"
+            git pull --rebase origin main || true
+            git push origin main
+          fi
