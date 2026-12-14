@@ -13,8 +13,8 @@ jobs:
           python-version: '3.11'
       - name: Apply patches
         run: |
-          python fix9.py
-          python -m py_compile repair_hatena2.py article_generator.py amazon_hatena_poster.py
+          python fix10.py
+          python -m py_compile repair_hatena2.py article_generator.py amazon_hatena_poster.py quality_rules.py
           echo COMPILE_OK
       - name: Commit
         run: |
@@ -22,5 +22,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -- .github/workflows || true
           git add -A
-          git diff --cached --quiet || git commit -m "Apply fix9 llm fallback skip"
+          git diff --cached --quiet || git commit -m "Apply fix10 llm title list sanitize"
           git push
