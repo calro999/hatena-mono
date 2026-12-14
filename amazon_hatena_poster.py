@@ -280,6 +280,8 @@ def main():
         )
         if success:
             if not test_draft:
+                with open("posted_cache.txt", "a", encoding="utf-8") as _pcf:
+                    _pcf.write(str(target_item.get("asin", "")) + chr(10) + str(target_item.get("rakuten_url", "")) + chr(10))
                 from daily_limit import get_next_public_slot, increment_count
                 slot = get_next_public_slot() or "rakuten_main"
                 increment_count(slot, 1)
