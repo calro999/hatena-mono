@@ -3,7 +3,11 @@ import json, os, random, time
 from datetime import datetime, timezone, timedelta
 JST = timezone(timedelta(hours=9))
 STATE = "daily_posts.json"
-LIMITS = {"rakuten_main": int(os.environ.get("HATENA_DAILY_MAX_POSTS", "15")), "amazon_main": 0, "yahoo_draft": int(os.environ.get("YAHOO_DAILY_MAX_DRAFTS", "5"))}
+LIMITS = {
+    "rakuten_main": 10,
+    "amazon_search_sub": 5,
+    "yahoo_draft": 5,
+}
 DAILY_LIMITS = LIMITS
 MIN_POST_INTERVAL_SEC = int(os.environ.get("MIN_POST_INTERVAL_SEC", "1800"))
 POST_JITTER_MAX_SEC = int(os.environ.get("POST_JITTER_MAX_SEC", "600"))
