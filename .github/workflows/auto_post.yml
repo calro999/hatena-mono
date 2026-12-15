@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: pip install requests beautifulsoup4
+        run: pip install -r requirements.txt
       - name: Run auto poster
         env:
           RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
@@ -57,5 +57,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add daily_posts.json posted_items.json || true
           git diff --cached --quiet || git commit -m "chore: update daily count and posted cache [skip ci]"
-          git pull --rebase origin main || true
+          git pull --rebase --autostash origin main || true
           git push || true
