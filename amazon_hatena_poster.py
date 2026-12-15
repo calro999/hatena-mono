@@ -103,7 +103,7 @@ def main():
                         continue
                     if not price_val or price_val <= 0 or not r_img:
                         continue
-                    if False:  # review threshold removed 2026-12-15
+                    if  it.get("itemCode","") in open("posted_cache.txt").read(): # :review threshold removed 2026-12-15
                         continue
                     if any(w in name for w in __import__("quality_rules").BANNED_ITEM_WORDS):
                         continue
@@ -127,7 +127,6 @@ def main():
                     break
         except Exception as e:
             print(f"Rakuten API error ({kw}): {e}")
-    if not items:
         print("Error: No Rakuten items fetched. Exiting without Amazon fallback.")
         sys.exit(1)
         
