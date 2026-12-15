@@ -220,6 +220,7 @@ class ArticleGenerator:
         if llm_title and not _re.search(r"[0-9,]+円|20\\d\\d[-/年]", llm_title) and len(llm_title) >= 12:
             product["generated_title"] = llm_title[:80]
         def esc(s):
+            s=str(s or '');s='。'.join(_flat(s)) if s.strip().startswith('[') else s
             return _html.escape(str(s or ""))
         merits = _flat(data.get("merits") or [])
         demerits = _flat(data.get("demerits") or [])
