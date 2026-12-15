@@ -211,7 +211,7 @@ class ArticleGenerator:
                 v = v.strip()
                 if v.startswith("["):
                     try: v = _ast.literal_eval(v)
-                except Exception: return [p.strip(" '"[]") for p in v.strip("[]").split("','") if p.strip(" '"[]")]
+                    except Exception: return [p.strip(' []') for p in v.strip('[]').split(chr(39)+','+chr(39)) if p.strip(' []')]
                 else: return [v] if v else []
             out = []
             for x in (v or []):
