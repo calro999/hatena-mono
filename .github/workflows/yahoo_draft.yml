@@ -47,7 +47,8 @@ jobs:
           RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
           HATENA_ID: ${{ secrets.HATENA_ID }}
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
-          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_DOMAIN }}
+          HATENA_BLOG_ID: mono-repo.hatenablog.jp
+          HATENA_BLOG_DOMAIN: mono-repo.hatenablog.jp
           YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
           YAHOO_CLIENT_SECRET: ${{ secrets.YAHOO_CLIENT_SECRET }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
