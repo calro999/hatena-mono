@@ -1,6 +1,18 @@
 {
-  "date": "2026-12-14",
-  "rakuten_main": 10,
-  "amazon_search_sub": 3,
-  "yahoo_draft": 3
+  "date": "2026-12-15",
+  "counts": {
+    "rakuten_main": 0,
+    "amazon_main": 0,
+    "yahoo_draft": 1
+  },
+  "last_post_at": 1797293187.0
 }
+
+
+
+
+
+
+
+
+
