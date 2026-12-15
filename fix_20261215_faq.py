@@ -1,14 +1,7 @@
-import pathlib
+import pathlib, re
 p = pathlib.Path('article_formatter.py')
 s = p.read_text(encoding='utf-8')
-old = """    faq_list = data.get('faq') or []
-    if faq_list:
-        faq_html = '<h2>よくある質問（FAQ）</h2>'
-        for i, qa in enumerate(faq_list[:3], 1):
-            faq_html += f"<h3>Q{i}. {qa.get('q','')}</h3><p>A{i}. {qa.get('a','')}</p>"
-        parts.append(faq_html)
-"""
-new = """    faq_list = data.get('faq') or []
+new_block = '''    faq_list = data.get('faq') or []
     normalized = []
     for qa in faq_list:
         if not isinstance(qa, dict):
@@ -23,13 +16,17 @@ new = """    faq_list = data.get('faq') or []
     for i, qa in enumerate(normalized[:3], 1):
         faq_html += f"<h3>Q{i}. {qa['q']}</h3><p>A{i}. {qa['a']}</p>"
     parts.append(faq_html)
-"""
-assert old in s, 'faq block not found'
-s = s.replace(old, new)
-# dummy mode must not count as success
+'''
+pattern = re.compile(r"    faq_list = data\.get\('faq'\).*?(?=    summary =)", re.S)
+s2, n = pattern.subn(new_block, s, count=1)
+assert n == 1, 'faq block not found'
 q = pathlib.Path('hatena_api.py')
 t = q.read_text(encoding='utf-8')
-t = t.replace('print("Warning: Hatena credentials not set. Skipping actual post (dummy mode).")\n            return True', 'print("Error: Hatena credentials not set. Refusing dummy post.")\n            return False')
+t = t.replace('Skipping actual post (dummy mode).', 'Refusing dummy post.')
+# return True only in dummy branch: replace first occurrence after dummy warning
+idx = t.find('Refusing dummy post.')
+if idx >= 0:
+    t = t[:idx] + t[idx:].replace('return True', 'return False', 1)
 q.write_text(t, encoding='utf-8')
-p.write_text(s, encoding='utf-8')
+p.write_text(s2, encoding='utf-8')
 print('faq patch applied')
