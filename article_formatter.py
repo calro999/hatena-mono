@@ -145,6 +145,16 @@ class DraftArticleFormatter:
         parts.append(cta(yahoo_url, "Yahoo!ショッピングでチェックする"))
         parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in (data.get('demerits') or []) if d) + "</ul>")
         parts.append(cta(amazon_url, "Amazonでも同じ商品を探す"))
+        _normalized = []
+        for _qa in (data.get('faq') or []):
+            if isinstance(_qa, dict):
+                _q = str(_qa.get('q') or _qa.get('question') or _qa.get('Q') or '').strip()
+                _a = str(_qa.get('a') or _qa.get('answer') or _qa.get('A') or '').strip()
+                if len(_q) >= 5 and len(_a) >= 10:
+                    _normalized.append({'q': _q, 'a': _a})
+        if len(_normalized) < 3:
+            raise ValueError('FAQ must have 3 non-empty pairs')
+        data['faq'] = _normalized
         faq_html = "<h2>よくある質問（FAQ）</h2>"
         for i, qa in enumerate((data.get('faq') or [])[:3], 1):
             if isinstance(qa, dict):
