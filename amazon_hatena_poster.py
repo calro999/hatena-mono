@@ -274,7 +274,7 @@ def main():
                     _pcf.write(str(target_item.get("asin", "")) + chr(10) + str(target_item.get("rakuten_url", "")) + chr(10))
                 from daily_limit import get_next_public_slot, increment_count
                 slot = get_next_public_slot() or "rakuten_main"
-                pass  # count recorded centrally in hatena_api/daily_limit
+                increment_count(slot)
             posted = True
             break
 
