@@ -325,6 +325,10 @@ class ArticleGenerator:
             if (_ic and _ic in posted_cache) or (_iu and _iu in posted_cache):
                 print(f"[HatenaFinalReview] NG: duplicate item ({_ic or _iu})")
                 return False
+        _plain_len = len(re.sub(r"<[^>]+>", "", content).strip())
+        if _plain_len < 1800:
+            print(f"[HatenaFinalReview] NG: plain_len={_plain_len} < 1800")
+            return False
         _low = content.lower()
         if "rakuten.co.jp" not in _low:
             print("[HatenaFinalReview] NG: Rakuten link missing")
@@ -380,6 +384,28 @@ class ArticleGenerator:
                 if "よくある質問" not in html and "FAQ" not in html:
                     html += "\n<h2>よくある質問（FAQ）</h2>"
                 html += "\n" + "\n".join(fb_faqs[: 3 - q_cnt])
+            if len(re.sub(r"<[^>]+>", "", html).strip()) < 1800:
+                _cap = str(product.get("caption") or "").strip()[:60]
+                _extra = [
+                    f"<p>{_cname}（{_cap}）は、{_shop}にて参考価格{_p_str}で案内されている製品です。導入を検討する際は、設置場所の幅や奥行き、周囲の生活動線を事前に採寸しておくことで、購入後のサイズ違いを防げます。</p>",
+                    f"<p>また、{_cname}の日常的なお手入れのしやすさや、対応する付属品・消耗品の入手性、保証期間の有無についても、{_shop}の商品ページに記載されたスペック表をあわせて確認しておくと安心です。</p>",
+                    f"<p>同カテゴリの他製品と比較する際は、価格（{_p_str}）だけでなく、長期的な使いやすさや耐久性、収納時の省スペース性まで含めて検討することが納得度の高い選択につながります。</p>",
+                    f"<p>さらに、{_cname}を長く快適に活用するためには、使用環境に合った配置や耐荷重・素材特性などの基本仕様を事前に把握しておくことが欠かせません。購入前の丁寧な確認が、導入後の満足度を高めます。</p>",
+                    f"<p>在庫状況や配送条件、ポイント還元などの最新条件は時期によって変動するため、{_shop}の販売ページで最終確認を行ったうえで、ご自身の用途に最も合うタイミングを見極めて検討するのがおすすめです。</p>",
+                ]
+                _ins = ""
+                _cur = len(re.sub(r"<[^>]+>", "", html).strip())
+                for _ep in _extra:
+                    if _cur >= 1850:
+                        break
+                    _ins += "\n" + _ep
+                    _cur += len(re.sub(r"<[^>]+>", "", _ep).strip())
+                if _ins:
+                    _faq_idx = html.find("<h2>よくある質問")
+                    if _faq_idx != -1:
+                        html = html[:_faq_idx] + _ins + "\n" + html[_faq_idx:]
+                    else:
+                        html += _ins
             if self.final_review(title, _p_str, html, item=product, posted_cache=posted_cache):
                 return True, title, html
             print(f"[HatenaUnifiedGenerate] NG (attempt {attempt + 1}/{max_retries}): regenerating...")

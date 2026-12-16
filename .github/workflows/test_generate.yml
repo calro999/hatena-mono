@@ -65,7 +65,7 @@ jobs:
               price_head = f"{pstr}円" in html[:300]
               exp_cnt = sum(html.count(e) for e in ["我が家", "使ってみた", "思ってました", "使っています", "感じています"])
               print(f"HATENA ITEM {idx}/10 [{cname}]: ok={ok} t_len={len(title)} b_len={plain_len} faq={q_cnt} imgs={img_cnt} price_head={price_head} exp={exp_cnt} title={title}")
-              assert ok and q_cnt == 3 and img_cnt >= 1 and price_head and exp_cnt == 0
+              assert ok and plain_len >= 1800 and q_cnt == 3 and img_cnt >= 1 and price_head and exp_cnt == 0
           print("HATENA 10 CONSECUTIVE DISTINCT-ITEM TESTS PASSED!")
           EOF
       - uses: actions/upload-artifact@v4
