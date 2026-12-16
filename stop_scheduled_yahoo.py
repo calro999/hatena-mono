@@ -8,7 +8,7 @@ import os, re, time, base64, hashlib, datetime, requests
 import xml.etree.ElementTree as ET
 
 HID = os.environ['HATENA_ID']; KEY = os.environ['HATENA_API_KEY']
-BLOG = os.environ.get('HATENA_BLOG_DOMAIN') or os.environ.get('HATENA_BLOG_DOMAIN')
+BLOG = os.environ.get('HATENA_BLOG_DOMAIN') or os.environ.get('HATENA_BLOG_DOMAIN') or 'mono-repo.hatenablog.jp'
 NS = {'atom': 'http://www.w3.org/2005/Atom', 'app': 'http://www.w3.org/2007/app'}
 ET.register_namespace('', NS['atom']); ET.register_namespace('app', NS['app'])
 JST = datetime.timezone(datetime.timedelta(hours=9))
