@@ -361,6 +361,8 @@ class ArticleGenerator:
         _cname = product.get("title") or product.get("name") or product.get("itemName") or "本商品"
         _shop = product.get("shop") or product.get("shopName") or "楽天市場取扱店"
         title = self.generate_title(product)
+        if re.search(r"[のをにがとではも、]$", title.strip()):
+            title = title.strip().rstrip("、") + "解説"
         html = ""
         for attempt in range(max_retries):
             html = self.generate_review_article(product, image_url=image_url)
