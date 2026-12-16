@@ -264,7 +264,7 @@ class ArticleGenerator:
         faq_html = "<h2>よくある質問（FAQ）</h2>"
         for i, item in enumerate(faq[:3], 1):
             if isinstance(item, dict):
-                faq_html += f"<h3>Q{i}. {esc(item.get('q'))}</h3><p>A{i}. {esc(item.get('a'))}</p>"
+                faq_html += f"<p>Q. {esc(item.get('q'))}</p><p>A. {esc(item.get('a'))}</p>"
         parts.append(faq_html)
         parts.append(f"<h2>まとめ</h2><p>{esc(data.get('summary'))}</p>")
         parts.append(cta())
@@ -508,7 +508,7 @@ class ArticleGenerator:
                 html = f'<p style="text-align:center;"><img src="{_html.escape(str(img))}" alt="{_html.escape(short)}" style="max-width:100%;height:auto;"></p>' + html
         if price and price not in html[:300]:
             html = f"<p><b>{_html.escape(clean[:25])}／参考価格：{price}</b></p>" + html
-        # ROOT_FIX_V7: FAQ exactly 3, strip shop-name contamination
+        # ROOT_FIX_V8: FAQ exactly 3, strip shop-name contamination
         _qp = html.rsplit("<h2>よくある質問（FAQ）</h2>", 1)
         if len(_qp) == 2:
             _h, _f = _qp
