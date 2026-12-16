@@ -106,6 +106,20 @@ class HatenaAPI:
             return None
 
     def post_entry(self, title: str, html_content: str, is_draft: bool = False, categories: Optional[List[str]] = None) -> bool:
+        if not is_draft:
+            _low = html_content.lower()
+            if "rakuten.co.jp" not in _low:
+                print("[GUARD] post_entry blocked: public post must feature Rakuten link")
+                return False
+            if "shopping.yahoo.co.jp" in _low or "yahoo.co.jp" in _low:
+                print("[GUARD] post_entry blocked: Yahoo-featured article is draft-only")
+                return False
+            if html_content.count("Q.") < 3:
+                print("[GUARD] post_entry blocked: FAQ Q. count < 3")
+                return False
+            if "ふるさと納税" in title or "ふるさと納税" in html_content:
+                print("[GUARD] post_entry blocked: furusato-nozei excluded")
+                return False
         _slot = 'yahoo_draft' if is_draft else 'rakuten_main'
         if not daily_limit.wait_until_allowed(_slot):
             print('[GUARD] post_entry aborted by daily MAX', _slot)
