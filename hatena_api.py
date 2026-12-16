@@ -114,7 +114,7 @@ class HatenaAPI:
             if "shopping.yahoo.co.jp" in _low or "yahoo.co.jp" in _low:
                 print("[GUARD] post_entry blocked: Yahoo-featured article is draft-only")
                 return False
-            if html_content.count("Q.") < 3:
+            if len(__import__("re").findall(r"Q\d?\.", html_content)) < 3:
                 print("[GUARD] post_entry blocked: FAQ Q. count < 3")
                 return False
             if "ふるさと納税" in title or "ふるさと納税" in html_content:

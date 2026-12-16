@@ -241,7 +241,7 @@ class ArticleGenerator:
         spec_rows.append(("価格", price_label))
         faq = data.get('faq') or data.get('faqs') or []
         faq = [f for f in faq if isinstance(f, dict) and f.get('q') and f.get('a')]
-        _fb_faq = [{'q': '価格に送料は含まれますか？', 'a': '表示価格は' + price_label + 'です。送料やポイント還元の条件は販売ページで最新情報を確認してください。'}, {'q': '保証や返品はできますか？', 'a': '保証期間や返品条件はショップごとに異なります。注文前に販売ページの条件を確認してください。'}, {'q': '購入前に確認すべき点は？', 'a': 'サイズや対応条件、付属品の有無を販売ページで確認してから注文すると安心です。'}]
+        _fb_faq = [{'q': '価格に送料は含まれますか？', 'a': '表示価格は' + price_label + 'です。送料やポイント還元の条件は販売ページで最新情報を確認してください。'}, {'q': '保証や返品はできますか？', 'a': '保証期間や返品条件はショップごとに異なります。注文前に販売ページの条件を確認してください。'}, {'q': '注文前に見ておくポイントは？', 'a': 'サイズや対応条件、付属品の有無を販売ページで確認してから注文すると安心です。'}]
         while len(faq) < 3:
             faq.append(_fb_faq[len(faq) % 3])
         def cta(kind="rakuten"):
@@ -268,7 +268,7 @@ class ArticleGenerator:
         faq_html = "<h2>よくある質問（FAQ）</h2>"
         for i, item in enumerate(faq[:3], 1):
             if isinstance(item, dict):
-                faq_html += f"<p>Q. {esc(item.get('q'))}</p><p>A. {esc(item.get('a'))}</p>"
+                faq_html += f"<h3>Q{i}. {esc(item.get('q'))}</h3><p>A{i}. {esc(item.get('a'))}</p>"
         parts.append(faq_html)
         parts.append(f"<h2>まとめ</h2><p>{esc(data.get('summary'))}</p>")
         parts.append(cta())
@@ -512,7 +512,7 @@ class ArticleGenerator:
                 html = f'<p style="text-align:center;"><img src="{_html.escape(str(img))}" alt="{_html.escape(short)}" style="max-width:100%;height:auto;"></p>' + html
         if price and price not in html[:300]:
             html = f"<p><b>{_html.escape((clean[:25].rsplit(' ', 1)[0] if len(clean) > 25 and ' ' in clean[:25] else clean[:25]))}／参考価格：{price}</b></p>" + html
-        # ROOT_FIX_V9: FAQ exactly 3, strip shop-name contamination
+        # ROOT_FIX_V10: FAQ exactly 3, strip shop-name contamination
         _qp = html.rsplit("<h2>よくある質問（FAQ）</h2>", 1)
         if len(_qp) == 2:
             _h, _f = _qp
