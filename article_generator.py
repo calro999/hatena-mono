@@ -315,6 +315,73 @@ class ArticleGenerator:
                 print(f"Gemini API ({model_name}) error: {e}")
         return None
 
+    def final_review(self, title: str, price: str, content: str, item: Optional[Dict[str, Any]] = None, posted_cache=None) -> bool:
+        if "ふるさと納税" in title or "ふるさと納税" in content:
+            print("[HatenaFinalReview] NG: furusato-nozei excluded")
+            return False
+        if item and posted_cache:
+            _ic = str(item.get("itemCode") or "").strip()
+            _iu = str(item.get("url") or item.get("itemUrl") or "").strip()
+            if (_ic and _ic in posted_cache) or (_iu and _iu in posted_cache):
+                print(f"[HatenaFinalReview] NG: duplicate item ({_ic or _iu})")
+                return False
+        _low = content.lower()
+        if "rakuten.co.jp" not in _low:
+            print("[HatenaFinalReview] NG: Rakuten link missing")
+            return False
+        if "shopping.yahoo.co.jp" in _low or "yahoo.co.jp" in _low:
+            print("[HatenaFinalReview] NG: Yahoo link forbidden in public post")
+            return False
+        _p_digits = re.sub(r"[^0-9]", "", str(price or ""))
+        _p_comma = f"{int(_p_digits):,}円" if _p_digits else str(price or "").strip()
+        if _p_comma and _p_comma not in content[:300]:
+            print(f"[HatenaFinalReview] NG: comma price '{_p_comma}' missing in head")
+            return False
+        if content.count("<img") < 1:
+            print("[HatenaFinalReview] NG: image missing")
+            return False
+        if len(re.findall(r"Q\.", content)) != 3:
+            print(f"[HatenaFinalReview] NG: FAQ count != 3 ({len(re.findall(r'Q\.', content))})")
+            return False
+        for exp in ["思ってました", "思っていました", "使ってみて", "試して", "テストしてみた", "我が家では", "使っています", "感じています", "我が家", "私", "僕", "購入しました", "試しました", "使ってみた", "実感しています", "愛用しています"]:
+            if exp in content:
+                print(f"[HatenaFinalReview] NG: fabricated phrase '{exp}'")
+                return False
+        if len(title.strip()) > 45 or re.search(r"[のをにがとではも、]$", title.strip()):
+            print(f"[HatenaFinalReview] NG: title invalid '{title}'")
+            return False
+        return True
+
+    def generate_verified_article(self, product: Dict[str, Any], image_url: Optional[str] = None, posted_cache=None, max_retries: int = 3):
+        """はてな公開用の統一生成＋厳格ゲート関数。"""
+        _raw_p = str(product.get("price") or product.get("itemPrice") or "").strip()
+        _digits = re.sub(r"[^0-9]", "", _raw_p)
+        _p_str = f"{int(_digits):,}円" if _digits else (_raw_p if _raw_p.endswith("円") else f"{_raw_p}円")
+        _cname = product.get("title") or product.get("name") or product.get("itemName") or "本商品"
+        _shop = product.get("shop") or product.get("shopName") or "楽天市場取扱店"
+        title = self.generate_title(product)
+        html = ""
+        for attempt in range(max_retries):
+            html = self.generate_review_article(product, image_url=image_url)
+            if _p_str and _p_str not in html[:300]:
+                html = f"<p><b>{_cname[:25]}／参考価格：{_p_str}</b></p>\n" + html
+            for _exp, _rep in [("思ってました", "考えられていました"), ("思っていました", "考えられていました"), ("使ってみて", "仕様を確認して"), ("我が家では", "一般家庭では"), ("我が家", "ご家庭"), ("使っています", "活用されています"), ("感じています", "評価されています"), ("私は", "多くの方は"), ("私", "利用者の"), ("僕", "利用者の"), ("購入しました", "検討されています"), ("試しました", "確認されています"), ("使ってみた", "仕様を確認した"), ("実感しています", "評価されています"), ("愛用しています", "活用されています")]:
+                html = html.replace(_exp, _rep)
+            q_cnt = len(re.findall(r"Q\.", html))
+            if q_cnt < 3:
+                fb_faqs = [
+                    f"<p><b>Q. {_cname}はどのショップで購入できますか？</b><br>A. {_shop}にて参考価格{_p_str}で取り扱われており、最新の在庫や送料条件は商品ページで確認できます。</p>",
+                    f"<p><b>Q. {_cname}を選ぶ際に確認すべき仕様は？</b><br>A. 商品ページのスペック表でサイズ・付属品・対応規格を確認し、設置・使用環境と照らし合わせて選ぶのがポイントです。</p>",
+                    f"<p><b>Q. {_cname}の保証や返品条件はどこで確認できますか？</b><br>A. {_shop}の商品ページに記載されている保証規定および返品特約を購入前にご確認ください。</p>",
+                ]
+                if "よくある質問" not in html and "FAQ" not in html:
+                    html += "\n<h2>よくある質問（FAQ）</h2>"
+                html += "\n" + "\n".join(fb_faqs[: 3 - q_cnt])
+            if self.final_review(title, _p_str, html, item=product, posted_cache=posted_cache):
+                return True, title, html
+            print(f"[HatenaUnifiedGenerate] NG (attempt {attempt + 1}/{max_retries}): regenerating...")
+        return False, title, html
+
 ALLOWED_CATEGORIES = ["生活家電","キッチン用品","収納・整理","掃除・洗濯","美容・健康","ガジェット","睡眠・寝具","ペット用品","旅行用品","子育て用品","暮らしの雑貨"]
 BANNED_TITLE = ["購入前に知っておきたい","実用アイテム","スペック・デメリット・価格","のスペックと使い心地"]
 def _validate_quality_local(title, html, categories=None, existing_titles=None):

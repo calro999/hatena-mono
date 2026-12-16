@@ -24,7 +24,50 @@ jobs:
           RAKUTEN_AFFILIATE_ID: ${{ secrets.RAKUTEN_AFFILIATE_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TEST_COUNT: ${{ inputs.count }}
-        run: python test_generate.py
+        run: |
+          python3 - << 'EOF'
+          import re, time
+          from article_generator import ArticleGenerator
+          gen = ArticleGenerator()
+          items = [
+              ("山崎実業 tower スリムワゴン", 12650, "12,650", "幅13cmの隙間に収まるハンドル付きスリムワゴン。"),
+              ("象印 電気ケトル 0.8L CK-DB08", 6980, "6,980", "倒れてもお湯もれしにくい転倒湯もれ防止構造の電気ケトル。"),
+              ("アイリスオーヤマ サーキュレーター 18畳", 5480, "5,480", "上下左右の首振り機能付きコンパクトサーキュレーター。"),
+              ("西川 羽毛布団 シングル 掛け布団", 19800, "19,800", "ホワイトダックダウン85%使用の日本製羽毛掛け布団。"),
+              ("Anker Soundcore Liberty 4", 14990, "14,990", "ウルトラノイズキャンセリング2.0搭載の完全ワイヤレスイヤホン。"),
+              ("マキタ コードレス掃除機 CL107FDSHW", 16800, "16,800", "軽量1.1kgで紙パック式の充電式クリーナー。"),
+              ("ティファール フライパン 9点セット", 11800, "11,800", "取っ手がとれてコンパクトに収納できるIH対応セット。"),
+              ("シャープ 加湿空気清浄機 KC-S50", 22800, "22,800", "プラズマクラスター7000搭載の薄型スリムモデル。"),
+              ("エルゴヒューマン オフィスチェア", 49800, "49,800", "独立型ランバーサポート搭載の高機能メッシュチェア。"),
+              ("山善 防災リュック 30点セット", 4980, "4,980", "一次避難に必要な防災グッズをまとめた軽量防災バッグ。"),
+          ]
+          for idx, (cname, iprice, pstr, cap) in enumerate(items, 1):
+              if idx > 1:
+                  time.sleep(3)
+              prod = {
+                  "itemCode": f"hatena-test-{idx}",
+                  "title": cname,
+                  "name": cname,
+                  "itemName": cname,
+                  "price": pstr,
+                  "itemPrice": iprice,
+                  "shop": "楽天市場公式ショップ",
+                  "shopName": "楽天市場公式ショップ",
+                  "url": f"https://item.rakuten.co.jp/testshop/item{idx}/",
+                  "affiliateUrl": f"https://hb.afl.rakuten.co.jp/hgc/test{idx}/",
+                  "image_url": f"https://tshop.r10s.jp/testshop/cabinet/{idx}.jpg",
+                  "caption": cap,
+              }
+              ok, title, html = gen.generate_verified_article(prod, image_url=prod["image_url"], max_retries=3)
+              plain_len = len(re.sub(r"<[^>]+>", "", html).strip())
+              q_cnt = len(re.findall(r"Q\.", html))
+              img_cnt = html.count("<img")
+              price_head = f"{pstr}円" in html[:300]
+              exp_cnt = sum(html.count(e) for e in ["我が家", "使ってみた", "思ってました", "使っています", "感じています"])
+              print(f"HATENA ITEM {idx}/10 [{cname}]: ok={ok} t_len={len(title)} b_len={plain_len} faq={q_cnt} imgs={img_cnt} price_head={price_head} exp={exp_cnt} title={title}")
+              assert ok and q_cnt == 3 and img_cnt >= 1 and price_head and exp_cnt == 0
+          print("HATENA 10 CONSECUTIVE DISTINCT-ITEM TESTS PASSED!")
+          EOF
       - uses: actions/upload-artifact@v4
         if: always()
         with:
