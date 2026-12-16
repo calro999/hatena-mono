@@ -1,6 +1,7 @@
 import re, requests
 from bs4 import BeautifulSoup
-urls=[f'https://mono-repo.hatenablog.jp/entry/2026/12/16/{t}' for t in ['173000','163000','153000','143000','133000','123000','113000','103000','093000','083000','073000','063000','053000','043000','033000']]
+times=['173000','154500','143000','131500','113000','101500','083000','071500','053000','041500','023000','011500','004500','003000','001500']
+urls=[f'https://mono-repo.hatenablog.jp/entry/2026/12/16/{t}' for t in times]
 for u in urls:
  r=requests.get(u,headers={'User-Agent':'Mozilla/5.0'},timeout=30); s=BeautifulSoup(r.text,'html.parser')
  body=s.select_one('.entry-content') or s
