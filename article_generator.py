@@ -348,7 +348,7 @@ class ArticleGenerator:
             if exp in content:
                 print(f"[HatenaFinalReview] NG: fabricated phrase '{exp}'")
                 return False
-        if len(title.strip()) > 45 or re.search(r"[のをにがとではも、]$", title.strip()):
+        if len(title.strip()) > 60 or re.search(r"[のをにがとではも、]$", title.strip()):
             print(f"[HatenaFinalReview] NG: title invalid '{title}'")
             return False
         return True
