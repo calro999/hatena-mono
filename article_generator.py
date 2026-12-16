@@ -340,8 +340,9 @@ class ArticleGenerator:
         if content.count("<img") < 1:
             print("[HatenaFinalReview] NG: image missing")
             return False
-        if len(re.findall(r"Q\.", content)) != 3:
-            print(f"[HatenaFinalReview] NG: FAQ count != 3 ({len(re.findall(r'Q\.', content))})")
+        _q_cnt = len(re.findall(r"Q\.", content))
+        if _q_cnt != 3:
+            print(f"[HatenaFinalReview] NG: FAQ count != 3 ({_q_cnt})")
             return False
         for exp in ["思ってました", "思っていました", "使ってみて", "試して", "テストしてみた", "我が家では", "使っています", "感じています", "我が家", "私", "僕", "購入しました", "試しました", "使ってみた", "実感しています", "愛用しています"]:
             if exp in content:
