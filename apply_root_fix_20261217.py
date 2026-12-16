@@ -46,7 +46,7 @@ METHOD = r'''
         def plain(s):
             return _html.unescape(re.sub(r"<[^>]+>", "", str(s))).strip()
         found = []
-        for pat in [r"Q\d?\.\s*(.*?)</b>\s*<br\s*/?>\s*A\d?\.\s*(.*?)</p>", r"<h3[^>]*>Q\d?\.\s*(.*?)</h3>\s*<p[^>]*>A\d?\.\s*(.*?)</p>"]:
+        for pat in [r"Q\d?\.\s*(.*?)</b>\s*<br\s*/?>\s*A\d?\.\s*(.*?)</p>", r"<h3[^>]*>Q\d?\.\s*(.*?)</h3>\s*<p[^>]*>A\d?\.\s*(.*?)</p>", r"<p[^>]*>(?:<b>)?Q\d?\.\s*(.*?)(?:</b>)?</p>\s*<p[^>]*>(?:<b>)?A\d?\.\s*(.*?)(?:</b>)?</p>"]:
             for m in re.finditer(pat, html, flags=re.S):
                 found.append((m.start(), plain(m.group(1)), plain(m.group(2))))
         pairs, seen_q = [], set()
@@ -61,7 +61,7 @@ METHOD = r'''
             if q not in seen_q:
                 pairs.append((q, a))
         pairs = pairs[:3]
-        faq_html = "<h2>よくある質問（FAQ）</h2>" + "".join(f"<p><b>Q{i}. {_html.escape(q if q.endswith(('？', '?')) else q + '？')}</b><br>A{i}. {_html.escape(a if a.endswith('。') else a + '。')}</p>" for i, (q, a) in enumerate(pairs, 1))
+        faq_html = "<h2>よくある質問（FAQ）</h2>" + "".join(f"<p>Q. {_html.escape(q if q.endswith(('？', '?')) else q + '？')}</p><p>A. {_html.escape(a if a.endswith('。') else a + '。')}</p>" for q, a in pairs)
         sm = re.search(r"<h2[^>]*>\s*まとめ\s*</h2>", html)
         head, tail = (html[:sm.start()], html[sm.end():]) if sm else (html, "")
         head = re.sub(r"<h2[^>]*>[^<]*(?:よくある質問|FAQ)[^<]*</h2>.*?(?=<h2[^>]*>|$)", "", head, flags=re.S)
@@ -78,7 +78,7 @@ METHOD = r'''
         summary_p, pr_p, extra = "", "", []
         for p in re.findall(r"<p[^>]*>.*?</p>", tail, flags=re.S):
             t = plain(p)
-            if re.match(r"Q\d?\.", t):
+            if re.match(r"[QA]\d?\.", t):
                 continue
             if "【PR】" in t or t.startswith("※価格"):
                 pr_p = pr_p or p
@@ -137,7 +137,6 @@ def main():
         return
     assert "if len(title.strip()) > 60 or" in s
     s = s.replace("if len(title.strip()) > 60 or", "if len(title.strip()) < 40 or len(title.strip()) > 60 or", 1)
-    s = s.replace(r're.findall(r"Q\.",', r're.findall(r"Q\d?\.",')
     anchor = "            if self.final_review(title, _p_str, html, item=product, posted_cache=posted_cache):"
     assert anchor in s, "final_review anchor not found"
     s = s.replace(anchor, "            title, html = self._root_fix_20261217(title, html, product, _p_str)\n" + anchor, 1)
