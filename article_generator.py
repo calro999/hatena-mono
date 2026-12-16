@@ -92,7 +92,7 @@ class ArticleGenerator:
         short = _re.split(r"[|｜/／]", short)[0].strip()
         short = _re.sub(r"[0-9,]+円.*$", "", short).strip()
         if len(short) > 30:
-            short = short[:30].rstrip()
+            short = (short[:30].rsplit(' ', 1)[0] if len(short) > 30 and ' ' in short[:30] else short[:30])
         noun = kw or cat
         hooks = [
             f"毎日の{noun}選び、もう迷いたくない人へ。「{short}」が選ばれる理由",
@@ -240,6 +240,10 @@ class ArticleGenerator:
             spec_rows.insert(0, ("ブランド", brand))
         spec_rows.append(("価格", price_label))
         faq = data.get('faq') or data.get('faqs') or []
+        faq = [f for f in faq if isinstance(f, dict) and f.get('q') and f.get('a')]
+        _fb_faq = [{'q': '価格に送料は含まれますか？', 'a': '表示価格は' + price_label + 'です。送料やポイント還元の条件は販売ページで最新情報を確認してください。'}, {'q': '保証や返品はできますか？', 'a': '保証期間や返品条件はショップごとに異なります。注文前に販売ページの条件を確認してください。'}, {'q': '購入前に確認すべき点は？', 'a': 'サイズや対応条件、付属品の有無を販売ページで確認してから注文すると安心です。'}]
+        while len(faq) < 3:
+            faq.append(_fb_faq[len(faq) % 3])
         def cta(kind="rakuten"):
             _url = amazon_url if kind == "amazon" else (rakuten_url or cta_url)
             _label = "Amazonでも同じ商品を探す" if kind == "amazon" else cta_label
@@ -368,7 +372,7 @@ class ArticleGenerator:
         _shop0 = str(item.get("shopName") or item.get("shop") or "")
         if _shop0 and clean.endswith(_shop0):
             clean = clean[:-len(_shop0)].strip() or clean
-        short = clean[:30]
+        short = (clean[:30].rsplit(' ', 1)[0] if len(clean) > 30 and ' ' in clean[:30] else clean[:30])
         shop = str(item.get("shopName") or item.get("shop") or "楽天市場取扱店")
         digits = re.sub(r"[^0-9]", "", str(price_str or item.get("itemPrice") or item.get("price") or ""))
         price = f"{int(digits):,}円" if digits else str(price_str or "")
@@ -507,8 +511,8 @@ class ArticleGenerator:
             if img:
                 html = f'<p style="text-align:center;"><img src="{_html.escape(str(img))}" alt="{_html.escape(short)}" style="max-width:100%;height:auto;"></p>' + html
         if price and price not in html[:300]:
-            html = f"<p><b>{_html.escape(clean[:25])}／参考価格：{price}</b></p>" + html
-        # ROOT_FIX_V8: FAQ exactly 3, strip shop-name contamination
+            html = f"<p><b>{_html.escape((clean[:25].rsplit(' ', 1)[0] if len(clean) > 25 and ' ' in clean[:25] else clean[:25]))}／参考価格：{price}</b></p>" + html
+        # ROOT_FIX_V9: FAQ exactly 3, strip shop-name contamination
         _qp = html.rsplit("<h2>よくある質問（FAQ）</h2>", 1)
         if len(_qp) == 2:
             _h, _f = _qp
