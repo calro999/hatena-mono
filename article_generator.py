@@ -166,13 +166,13 @@ class ArticleGenerator:
     ルール:
     - title: 価格・日付を入れない独自キャッチコピー。読者の悩み/変化/意外性で惹きつけ、文型は自由。中身と一致しない煽り禁止。商品が何か想像できること
     - 型番はiPad等、世代で性能が変わる電子機器の場合のみ。それ以外は書かない。取得日は書かない
-    - conclusion: 向いている人と向いていない人を両方含む結論文
-    - merits: 性能が良いと何が嬉しいかが伝わる具体的なメリット3つ（スペック羅列にしない）
-    - demerits: 正直なデメリット2つ
-    - compatibility: 設置/使用条件の注意点
+    - conclusion: 向いている人と向いていない人を両方含む結論文（300〜400字）
+    - merits: 性能が良いと何が嬉しいかが伝わる具体的なメリット3つ（各150〜200字。スペック羅列にしない）
+    - demerits: 正直なデメリット2つ（各120〜180字）
+    - compatibility: 設置/使用条件の注意点（200〜300字）
     - spec_rows: [項目, 内容] の配列3〜5行。型番・取得日・価格の行は入れない
-    - faq: 実際の質問と回答を3組。価格/送料、保証/返品、サイズ/設置確認など
-    - summary: まとめ
+    - faq: 実際の質問と回答を3組（回答は各120〜180字）。価格/送料、保証/返品、サイズ/設置確認など
+    - summary: まとめ（300〜400字）
     - 捏造禁止。分からない数値は書かない。「商品ページでご確認ください」のような逃げ文は禁止
     JSONキー: title, conclusion, merits, demerits, compatibility, spec_rows, faq, summary"""
         data = {}
@@ -295,7 +295,7 @@ class ArticleGenerator:
                 }],
                 "generationConfig": {
                     "temperature": 0.7,
-                    "maxOutputTokens": 2000
+                    "maxOutputTokens": 4096
                 }
             }
             if "2.5" in model_name:
@@ -508,6 +508,21 @@ class ArticleGenerator:
                 html = f'<p style="text-align:center;"><img src="{_html.escape(str(img))}" alt="{_html.escape(short)}" style="max-width:100%;height:auto;"></p>' + html
         if price and price not in html[:300]:
             html = f"<p><b>{_html.escape(clean[:25])}／参考価格：{price}</b></p>" + html
+        # ROOT_FIX_V7: FAQ exactly 3, strip shop-name contamination
+        _qp = html.rsplit("<h2>よくある質問（FAQ）</h2>", 1)
+        if len(_qp) == 2:
+            _h, _f = _qp
+            _h = re.sub(r"<h3[^>]*>\s*Q\d?\..*?</h3>\s*<p[^>]*>\s*A\d?\..*?</p>", "", _h, flags=re.S)
+            _h = re.sub(r"<p[^>]*>\s*(?:<b[^>]*>)?\s*[QA]\d?\..*?</p>", "", _h, flags=re.S)
+            _h = _h.replace("Q.", "質問：").replace("Q．", "質問：")
+            _seen = [0]
+            def _keep3(m):
+                _seen[0] += 1
+                return "Q." if _seen[0] <= 3 else "質問："
+            _f = re.sub(r"Q\.", _keep3, _f)
+            html = _h + "<h2>よくある質問（FAQ）</h2>" + _f
+        html = html.replace("楽天市場店", "取扱店")
+        title = title.replace("楽天市場店", "").strip()
         return title, html
 
     def generate_verified_article(self, product: Dict[str, Any], image_url: Optional[str] = None, posted_cache=None, max_retries: int = 3):
@@ -527,7 +542,7 @@ class ArticleGenerator:
                 html = f"<p><b>{_cname[:25]}／参考価格：{_p_str}</b></p>\n" + html
             for _exp, _rep in [("思ってました", "考えられていました"), ("思っていました", "考えられていました"), ("使ってみて", "仕様を確認して"), ("我が家では", "一般家庭では"), ("我が家", "ご家庭"), ("使っています", "活用されています"), ("感じています", "評価されています"), ("私は", "多くの方は"), ("私", "利用者の"), ("僕", "利用者の"), ("購入しました", "検討されています"), ("試しました", "確認されています"), ("使ってみた", "仕様を確認した"), ("実感しています", "評価されています"), ("愛用しています", "活用されています")]:
                 html = html.replace(_exp, _rep)
-            q_cnt = len(re.findall(r"Q\.", html))
+            q_cnt = len(re.findall(r"Q\d?\.", html))
             if q_cnt < 3:
                 fb_faqs = [
                     f"<p><b>Q. {_cname}はどのショップで購入できますか？</b><br>A. {_shop}にて参考価格{_p_str}で取り扱われており、最新の在庫や送料条件は商品ページで確認できます。</p>",
