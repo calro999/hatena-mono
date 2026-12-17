@@ -1,0 +1,124 @@
+# dai20261217: title=catchcopy only. No mall name/product name/fragment/price in title.
+# Product/price/rating go to body head. Block mojibake/generic FAQ/experiential/fragment/duplicate title.
+import re,hashlib
+MALL=['Yahoo','yahoo','楽天','Amazon','amazon','アマゾン','メルカリ','Qoo10','au PAY']
+FRAG=['自宅用','寮用','家庭用','業務用','一人用','おしゃれ','小型','大判','北欧','ギフト','送料無料','限定','おすすめ','かわいい','メンズ','レディース']
+GENERIC=['価格に送料は含まれますか','サイズや仕様はどこで確認','保証や返品はどうなっていますか','どのショップで販売されていますか','注文前に確認すべきポイント','送料は含まれますか','保証はどうなっていますか','サイズはどこで確認','返品はどうなっていますか']
+EXP=['本音でレビュー','本音レビュー','レビューしていきます','実際に使って','使ってみた','使ってみて','愛用しています','我が家では','購入しました','買ってよかった','体験談','実感しています']
+REP={'本音でレビュー':'仕様を整理','レビューしていきます':'整理します','実際に使って':'仕様上','使ってみた':'確認した','使ってみて':'確認して','愛用しています':'選ばれています','我が家では':'家庭では','購入しました':'選ばれています','買ってよかった':'選ぶ価値がある','実感しています':'期待できます'}
+NOUN=['サーキュレーター','DCモーター','ハンコンコクピット','コクピット','ディスプレイケース','やすり','テーブル','ヒーター','毛布','ライト','ワゴン','ケース','ランタン','電球','イヤホン','スチーマー','チェア','デスク','加湿器','空気清浄機','掃除機','ドライヤー','マットレス','枕','布団','カーテン','ラグ','ソファ','ベッド','バッグ','扇風機','冷風機','除湿機','炊飯器','トースター','ケトル','スピーカー','モニター','キーボード','マウス','充電器','バッテリー','カメラ','三脚','テント','寝袋','自転車','ベビーカー']
+FEAT=[('ハンコン','運転席の没入感が物足りない夜に'),('コクピット','座った瞬間に集中が変わる一席'),('キャスター','ソファ横の散らかりが一瞬で消える'),('引き出し','ベッド周りの小物が迷子にならない'),('ワイヤレス充電','ベッド周りの充電ストレスが消える'),('タイマー','切り忘れを気にせず眠れる夜へ'),('丸洗い','汚れを気にせず使い続けられる安心感'),('洗える','お手入れの面倒さから解放される'),('折りたたみ','狭い部屋でも置き場所に困らない'),('調光','まぶしさを抑えて作業に集中できる'),('静音','夜の静けさを邪魔しない心地よさ'),('防水','水回りでも気兼ねなく使える安心感'),('充電式','コードの煩わしさから自由になる'),('コードレス','置き場所を選ばず使える身軽さ'),('温度調節','寒暖差に振り回されない快適さ'),('USB','デスク周りの給電の手間が減る'),('リモコン','立ち上がる手間なくくつろげる'),('センサー','手が離せない場面でもすっと使える'),('保温','冷める前にほっと一息つける'),('軽量','持ち運びの負担がぐっと軽くなる'),('大容量','まとめ置きで部屋がすっきりする'),('防災','停電の夜でも明かりを確保できる'),('高輝度','暗い場所でも手元がはっきり見える'),('Bluetooth','配線に縛られず音に没入できる'),('工具不要','組み立ての面倒さなしで使い始められる'),('サーキュレーター','部屋の空気のよどみが気になる日に'),('やすり','仕上がりの粗さに悩む作業が変わる'),('ディスプレイケース','大切なコレクションをほこりから守る'),('スマート電球','帰宅した瞬間に部屋がほっと明るく'),('電球','夜の部屋の雰囲気がぐっと変わる'),('スチーマー','朝のシワ取りに追われる時間が減る'),('イヤホン','周りの音に邪魔されず集中できる'),('ランタン','暗闇でも安心できる明かりを確保'),('ヒーター','足元の冷えに悩む時間が減る'),('毛布','寒い夜の寝つきが変わる温もり'),('テーブル','ソファ横の置き場不足が解消する')]
+FAQMAP=[('キャスター','キャスターは日常の移動でどう役立ちますか','必要な場所へ寄せて使い、掃除や模様替えのときはそのまま動かせます。'),('引き出し','引き出しには何を収納するのに向きますか','本や目薬、ハンドクリームなどベッド周りの小物を分けて入れられます。'),('ワイヤレス充電','ワイヤレス充電で注意したいケースは','厚い手帳型ケースでは反応しにくい場合があるため、対応条件を確認してください。'),('タイマー','タイマーはどんな場面で便利ですか','就寝時や外出前に切り忘れを防ぎたい場面で役立ちます。'),('丸洗い','丸洗いできる点はどう活きますか','汚れやすい部分を水で洗えるため、清潔に保ちやすくなります。'),('折りたたみ','折りたたみは収納でどう役立ちますか','使わないときは畳んで隙間に収めやすく、置き場所の悩みを減らせます。'),('調光','調光は作業とくつろぎでどう使い分けますか','作業時は明るく、くつろぐときは落としてまぶしさを抑えられます。'),('静音','静音性は夜の使用でどう活きますか','動作音が気になりにくく、寝室でも使いやすくなります。'),('充電式','充電式の利点は何ですか','コンセントの位置に縛られず、使いたい場所へ持ち運べます。'),('コードレス','コードレスは置き場所でどう便利ですか','配線を気にせず部屋の隅や屋外へも置きやすくなります。'),('温度調節','温度調節はどう使い分けますか','寒暖差に合わせて強さを変え、暑すぎ・寒すぎを避けられます。'),('USB','USB給電で確認したい点は','給電側の出力とケーブルの規格が合うか確認してください。'),('リモコン','リモコンはどんな場面で便利ですか','ソファやベッドから離れずに操作したい場面で役立ちます。'),('軽量','軽さは日常でどう活きますか','部屋間の移動や掃除のときの負担を減らせます。'),('大容量','大容量は整理でどう役立ちますか','まとめ置きができ、散らかりを抑えやすくなります。')]
+CATCHW=['悩','困','消え','変わ','安心','快適','すっきり','解放','自由','集中','眠','温','冷え','散らかり','面倒','手間','夜','朝','部屋','暮らし','毎日','時間','空間','心地','ほっと','ぐっと','すっと','一瞬','迷子','ストレス','負担','軽く','守','整え','確保','没入','仕上がり','よどみ','明かり','くつろ','できる','したい','解消','物足りない','身軽','雰囲気','シワ','追われ','邪魔','縛られ','すっきり','ゆとり','不便','相棒','きっかけ']
+re=__import__('re');hashlib=__import__('hashlib')
+def plain(h):
+  return re.sub(r'<[^>]+>',' ',h or '')
+def norm(t):
+  return re.sub(r'[^0-9a-zぁ-んァ-ヶ一-龠]','',t or '')
+def similar(t,existing):
+  n=norm(t)
+  for e in (existing or []):
+    m=norm(e)
+    if n and m and (n==m or n[:12]==m[:12] or (len(set(n)&set(m))>=max(8,min(len(n),len(m))-2) and abs(len(n)-len(m))<=4)):
+      return True
+  return False
+def catch(seed,existing=None):
+  cand=[c for k,c in FEAT if k in seed]
+  if not cand:
+    cand=['毎日の小さな不便がすっと消える','置き場所の悩みが軽くなる一台','暮らしの面倒を減らす新しい相棒','部屋の使い勝手が変わるきっかけに','朝の支度にゆとりが生まれる選択']
+  i=int(hashlib.md5(seed.encode('utf-8','ignore')).hexdigest()[:8],16)
+  for j in range(len(cand)):
+    c=cand[(i+j)%len(cand)]
+    if not similar(c,existing):
+      return c
+  return cand[i%len(cand)]+'！'
+def is_catch(t):
+  return len(t)>=12 and any(w in t for w in CATCHW)
+def fix_title(title,html='',existing=None):
+  orig=title or '';t=orig.replace('�','')
+  for m in MALL:
+    t=t.replace(m,'')
+  t=re.sub(r'[0-9０-９][0-9０-９,，]*\s*円','',t)
+  t=re.sub(r'レビュー\s*[｜|].*$','',t)
+  if '！' in t and len(t.split('！')[0])>=10:
+    t=t.split('！')[0]+'！'
+  for f in FRAG:
+    t=t.replace(f,'')
+  t=re.sub(r'\s+',' ',t).strip(' ｜|・/／-')
+  if not is_catch(t) or similar(t,existing):
+    return catch(orig+' '+plain(html)[:3000],existing)
+  for n in NOUN:
+    if t.endswith(n) and len(t)>len(n)+8:
+      t=t[:-len(n)].rstrip('の・ ')
+  return t[:40]
+def extract(title,html):
+  p=plain(html);name=''
+  m=re.search(r'<p><b>(.+?)／参考価格',html or '')
+  if m:
+    name=plain(m.group(1)).strip()
+  if not name:
+    m=re.match(r'\s*(.+?)\s*レビュー\s*[｜|]',title or '')
+    name=m.group(1).strip() if m else ''
+  pm=re.search(r'([0-9][0-9,]*)\s*円',p)
+  price=pm.group(1) if pm else ''
+  rm=re.search(r'★\s*([0-9]+(?:\.[0-9]+)?)[^0-9]{0,12}([0-9,]+)\s*件',p)
+  if not rm:
+    rm=re.search(r'評価\s*([0-9]+(?:\.[0-9]+)?)[^0-9]{0,12}([0-9,]+)\s*件',p)
+  rating=('★'+rm.group(1)+'（'+rm.group(2)+'件）') if rm else ''
+  return name[:60],price,rating
+def faq_html(name,seed,price,rating):
+  items=[(q,a) for k,q,a in FAQMAP if k in seed]
+  base=name or 'この商品'
+  extra=[(base+'はどんな場面で活きますか','本文で挙げた特徴が、日常の置き場所や使い方の悩みを減らす場面で活きます。'),(base+'を選ぶ前に確認したい点は','サイズ、対応条件、付属品を本文の仕様欄と照らして確認してください。'),(base+'の価格と評価はどう見ればよいですか','参考価格'+(price+'円' if price else '')+'と評価'+(rating or '表示')+'を、必要な機能と比べて判断してください。')]
+  items=(items+extra)[:3]
+  return '<h2>よくある質問</h2>'+''.join('<p><b>Q'+str(i+1)+'. '+q+'</b><br>A. '+a+'</p>' for i,(q,a) in enumerate(items))
+def fix_html(title,html):
+  h=html or ''
+  h=re.sub(r'[^<>。]*�[^<>。]*。','',h).replace('�','')
+  for k,v in REP.items():
+    h=h.replace(k,v)
+  name,price,rating=extract(title,h)
+  seed=(title or '')+' '+plain(h)[:4000]
+  if any(g in h for g in GENERIC) or ('よくある質問' not in h and 'FAQ' not in h):
+    fh=faq_html(name,seed,price,rating)
+    if re.search(r'<h2[^>]*>(よくある質問|FAQ)',h):
+      h=re.sub(r'<h2[^>]*>(よくある質問|FAQ).*?(?=<h2|</body|$)',fh,h,count=1,flags=re.S)
+    else:
+      h=h+fh
+  head=plain(h)[:300]
+  if name and price and rating and not (price in head and '★' in head):
+    h='<p><b>'+name+'／参考価格：'+price+'円／'+rating+'</b></p>'+h
+  return h
+def gate(title,html,existing=None):
+  t=title or '';h=html or '';r=[]
+  if '�' in t+h:
+    r.append('文字化け')
+  if any(m in t for m in MALL):
+    r.append('タイトルにモール名')
+  if re.search(r'[0-9][0-9,]*\s*円',t):
+    r.append('タイトルに価格')
+  if any(f in t for f in FRAG):
+    r.append('タイトルに商品名断片')
+  if not is_catch(t):
+    r.append('タイトルがキャッチコピーでない')
+  if similar(t,existing):
+    r.append('タイトルが直近と重複・酷似')
+  if any(e in h for e in EXP):
+    r.append('体験談風表現')
+  if any(g in h for g in GENERIC):
+    r.append('FAQ汎用テンプレ')
+  if len(re.findall(r'Q[0-9]*[．.]',h))<3:
+    r.append('FAQが3件未満')
+  name,price,rating=extract(t,h);head=plain(h)[:300]
+  if not price or price not in head:
+    r.append('本文冒頭に価格なし')
+  if '★' not in head or '件' not in head:
+    r.append('本文冒頭に★評価・件数なし')
+  if name and name[:12] not in head:
+    r.append('本文冒頭に商品名なし')
+  if name and any(tok in t for tok in name.split() if len(tok)>=3):
+    r.append('タイトルに商品名')
+  return r
+def apply(title,html,existing=None):
+  t=fix_title(title,html,existing);h=fix_html(title,html)
+  return t,h,gate(t,h,existing)
