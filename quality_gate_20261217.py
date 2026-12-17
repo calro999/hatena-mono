@@ -122,3 +122,5 @@ def gate(title,html,existing=None):
 def apply(title,html,existing=None):
   t=fix_title(title,html,existing);h=fix_html(title,html)
   return t,h,gate(t,h,existing)
+
+GENERIC+=['送料はかかりますか','保証や返品は','サイズが合うか心配','送料は販売ページ','保証期間と返品条件']
