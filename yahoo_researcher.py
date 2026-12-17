@@ -416,3 +416,11 @@ class YahooResearcher:
         except Exception as e:
             print(f"Yahoo Search failed: {e}")
             return []
+
+
+# dai20261217: 評価・件数なし商品は捏造せず候補から外す
+_orig_search_items_20261217=YahooResearcher.search_items
+def _search_items_rated_20261217(self,*args,**kwargs):
+    items=_orig_search_items_20261217(self,*args,**kwargs) or []
+    return [i for i in items if float(i.get('review_rate') or 0)>0 and int(i.get('review_count') or 0)>0]
+YahooResearcher.search_items=_search_items_rated_20261217
