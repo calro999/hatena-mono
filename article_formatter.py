@@ -176,3 +176,16 @@ def _qg_gen(self,item,*args,**kwargs):
         item['generated_title']=title
     return title,html
 DraftArticleFormatter.generate_article=_qg_gen
+
+from quality_gate_20261217 import apply_item as _qg_apply_item
+_qg_gen1=DraftArticleFormatter.generate_article
+def _qg_gen2(self,item,*args,**kwargs):
+    title,html=_qg_gen1(self,item,*args,**kwargs)
+    existing=item.get('existing_titles') if isinstance(item,dict) else None
+    title,html,reasons=_qg_apply_item(title,html,item,existing)
+    if reasons:
+        print('[quality_gate] draft generation NG:',reasons)
+    if isinstance(item,dict):
+        item['generated_title']=title
+    return title,html
+DraftArticleFormatter.generate_article=_qg_gen2
