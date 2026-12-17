@@ -688,6 +688,7 @@ def _qg_validate2(self,*args,**kwargs):
 ArticleGenerator.validate_article=_qg_validate2
 def _qg_check2(self,item,*args,**kwargs):
     ok,reason=_qg_orig_check(self,item,*args,**kwargs)
+    
     feat=str(item.get('features') or '') if isinstance(item,dict) else ''
     import re as _re
     m=_re.search(r'評価\s*([0-9]+(?:\.[0-9]+)?)',feat)
@@ -698,3 +699,16 @@ def _qg_check2(self,item,*args,**kwargs):
         return False,'★評価・件数なし（捏造せず選定から外す）'
     return ok,reason
 ArticleGenerator.check_required_item_data=_qg_check2
+
+def _qg_validate3(self,*args,**kwargs):
+    title=kwargs.get('title') or (args[0] if args else '')
+    html=kwargs.get('html') or kwargs.get('html_content') or (args[1] if len(args)>1 else '')
+    product=kwargs.get('item') or kwargs.get('product') or (args[2] if len(args)>2 else {})
+    categories=kwargs.get('categories')
+    existing=kwargs.get('existing_titles') or (product.get('existing_titles') if isinstance(product,dict) else None)
+    t,h,reasons=_qg_apply_item(title,html,product,existing)
+    self.generated_title=t
+    errors=list(_qg_orig_validate_article(self,title=t,html=h,categories=categories,existing_titles=existing,item=product) or [])
+    errors+=['quality_gate: '+r for r in reasons]
+    return (not errors),errors
+ArticleGenerator.validate_article=_qg_validate3
