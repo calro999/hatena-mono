@@ -159,3 +159,23 @@ def apply_item(title,html,item,existing=None):
     it['name']=it.get('clean_title') or it.get('itemName') or it.get('name') or it.get('title') or ''
     it['price']=it.get('price') or it.get('itemPrice') or it.get('yahoo_price') or it.get('rakuten_price') or ''
   return _orig_apply_item(title,html,it,existing)
+
+GENERIC+=['注文前に見ておく','価格に送料','保証や返品はできますか','送料やポイント還元']
+_orig_apply_item2=apply_item
+def apply_item(title,html,item,existing=None):
+  it=dict(item) if isinstance(item,dict) else item
+  if isinstance(it,dict):
+    feat=str(it.get('features') or '')+' '+str(it.get('caption') or '')
+    m=re.search(r'評価\s*([0-9]+(?:\.[0-9]+)?)',feat)
+    if m and not it.get('review_average'):
+      it['review_average']=m.group(1)
+    m=re.search(r'レビュー\s*([0-9,]+)\s*件',feat)
+    if m and not it.get('review_count'):
+      it['review_count']=m.group(1)
+  return _orig_apply_item2(title,html,it,existing)
+_orig_faq_html2=faq_html
+def faq_html(name,seed,price,rating):
+  h=_orig_faq_html2(name,seed,price,rating)
+  for i in (1,2,3):
+    h=h.replace('Q.','Q'+str(i)+'.',1).replace('A.','A'+str(i)+'.',1)
+  return h
