@@ -179,3 +179,4 @@ def faq_html(name,seed,price,rating):
   for i in (1,2,3):
     h=h.replace('Q.','Q'+str(i)+'.',1).replace('A.','A'+str(i)+'.',1)
   return h
+GENERIC+=['サイズ交換や返品','返品や交換はできますか','不良品だった場合','注文後にキャンセル']
