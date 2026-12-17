@@ -163,3 +163,16 @@ class DraftArticleFormatter:
         parts.append(f"<h2>まとめ</h2><p>{esc(data.get('summary'))}</p>")
         parts.append(cta(yahoo_url, "Yahoo!ショッピングでチェックする"))
         return title, "\n".join(p for p in parts if p)
+# dai20261217 generation gate: title catchcopy only; product/price/rating to body head
+from quality_gate_20261217 import apply as _qg_apply
+_qg_orig_gen=DraftArticleFormatter.generate_article
+def _qg_gen(self,item,*args,**kwargs):
+    title,html=_qg_orig_gen(self,item,*args,**kwargs)
+    existing=item.get('existing_titles') if isinstance(item,dict) else None
+    title,html,reasons=_qg_apply(title,html,existing)
+    if reasons:
+        print('[quality_gate] generation NG:',reasons)
+    if isinstance(item,dict):
+        item['generated_title']=title
+    return title,html
+DraftArticleFormatter.generate_article=_qg_gen
