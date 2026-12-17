@@ -274,3 +274,10 @@ def validate_quality(title,html,categories=None,existing_titles=None,expected_pr
   if cs.lower() in _BRANDS: errors.append("brand in category: "+cs)
   if _re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &._-]*",cs): errors.append("category not Japanese genre: "+cs)
  return sorted(set(errors))
+# dai20261217: same gate for inspection; title catchcopy only, no mall/product/price
+from quality_gate_20261217 import gate as _qg_gate
+_qg_orig_validate=validate_quality
+def validate_quality(title,html,categories=None,existing_titles=None,expected_price=None,expected_image=None,mode='public'):
+    errors=list(_qg_orig_validate(title,html,categories,existing_titles,expected_price,expected_image,mode) or [])
+    errors+=['quality_gate: '+r for r in _qg_gate(title,html,existing_titles)]
+    return sorted(set(errors))
