@@ -708,7 +708,7 @@ def _qg_validate3(self,*args,**kwargs):
     existing=kwargs.get('existing_titles') or (product.get('existing_titles') if isinstance(product,dict) else None)
     t,h,reasons=_qg_apply_item(title,html,product,existing)
     self.generated_title=t
-    errors=list(_qg_orig_validate_article(self,title=t,html=h,categories=categories,existing_titles=existing,item=product) or [])
+    errors=list(_qg_orig_validate_article(self,title=t,html=h,categories=categories,existing_titles=existing,item=product)[1])
     errors+=['quality_gate: '+r for r in reasons]
     return (not errors),errors
 ArticleGenerator.validate_article=_qg_validate3
