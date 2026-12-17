@@ -597,3 +597,29 @@ from quality_rules import validate_quality as _strong_validate
 
 def validate_quality(title,html,categories=None,existing_titles=None,**kw):
  return _strong_validate(title,html,categories,existing_titles,**kw)
+
+# dai20261217 generation gate: title catchcopy only; no mall/product/price in title
+from quality_gate_20261217 import apply as _qg_apply,fix_title as _qg_fix_title,plain as _qg_plain
+_qg_orig_title=ArticleGenerator.generate_title
+def _qg_title(self,product,*args,**kwargs):
+    existing=product.get('existing_titles') if isinstance(product,dict) else None
+    return _qg_fix_title(_qg_orig_title(self,product,*args,**kwargs),str(product),existing)
+ArticleGenerator.generate_title=_qg_title
+_qg_orig_final=ArticleGenerator.final_review
+def _qg_final(self,title,price,content,item=None,*args,**kwargs):
+    existing=item.get('existing_titles') if isinstance(item,dict) else None
+    t,h,reasons=_qg_apply(title,content,existing)
+    if reasons:
+        print('[quality_gate] NG:',reasons)
+        return False
+    return len(_qg_plain(h).strip())>=1500
+ArticleGenerator.final_review=_qg_final
+_qg_orig_verified=ArticleGenerator.generate_verified_article
+def _qg_verified(self,product,*args,**kwargs):
+    ok,title,html=_qg_orig_verified(self,product,*args,**kwargs)
+    existing=product.get('existing_titles') if isinstance(product,dict) else None
+    title,html,reasons=_qg_apply(title,html,existing)
+    if reasons:
+        print('[quality_gate] publish blocked:',reasons)
+    return (ok and not reasons),title,html
+ArticleGenerator.generate_verified_article=_qg_verified
