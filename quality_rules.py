@@ -281,3 +281,10 @@ def validate_quality(title,html,categories=None,existing_titles=None,expected_pr
     errors=list(_qg_orig_validate(title,html,categories,existing_titles,expected_price,expected_image,mode) or [])
     errors+=['quality_gate: '+r for r in _qg_gate(title,html,existing_titles)]
     return sorted(set(errors))
+from quality_gate_20261217 import apply as _qg_apply
+_qg_validate1=validate_quality
+def validate_quality(title,html,categories=None,existing_titles=None,expected_price=None,expected_image=None,mode='public'):
+    t,h,reasons=_qg_apply(title,html,existing_titles)
+    errors=list(_qg_orig_validate(t,h,categories,existing_titles,expected_price,expected_image,mode) or [])
+    errors+=['quality_gate: '+r for r in reasons]
+    return sorted(set(errors))
