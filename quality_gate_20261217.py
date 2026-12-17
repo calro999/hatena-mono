@@ -149,3 +149,13 @@ def apply_item(title,html,item,existing=None):
 _orig_faq_html=faq_html
 def faq_html(name,seed,price,rating):
   return re.sub(r'Q[0-9]+\.','Q.',_orig_faq_html(name,seed,price,rating))
+
+_orig_apply_item=apply_item
+def apply_item(title,html,item,existing=None):
+  it=dict(item) if isinstance(item,dict) else item
+  if isinstance(it,dict):
+    it['review_average']=it.get('review_average') or it.get('reviewAverage') or it.get('review_rate') or it.get('rate') or it.get('rating') or it.get('yahoo_rating') or it.get('rakuten_rating')
+    it['review_count']=it.get('review_count') or it.get('reviewCount') or it.get('review_num') or it.get('rating_count') or it.get('yahoo_review_count') or it.get('rakuten_review_count')
+    it['name']=it.get('clean_title') or it.get('itemName') or it.get('name') or it.get('title') or ''
+    it['price']=it.get('price') or it.get('itemPrice') or it.get('yahoo_price') or it.get('rakuten_price') or ''
+  return _orig_apply_item(title,html,it,existing)
