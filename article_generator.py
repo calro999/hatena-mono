@@ -599,7 +599,7 @@ def validate_quality(title,html,categories=None,existing_titles=None,**kw):
  return _strong_validate(title,html,categories,existing_titles,**kw)
 
 # da
-i20261217 generation gate: title catchcopy only; no mall/product/price in title
+#i20261217 generation gate: title catchcopy only; no mall/product/price in title
 from quality_gate_20261217 import apply as _qg_apply,fix_title as _qg_fix_title,plain as _qg_plain
 _qg_orig_title=ArticleGenerator.generate_title
 def _qg_title(self,product,*args,**kwargs):
