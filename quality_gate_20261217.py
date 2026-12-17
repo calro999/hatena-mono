@@ -124,3 +124,24 @@ def apply(title,html,existing=None):
   return t,h,gate(t,h,existing)
 
 GENERIC+=['送料はかかりますか','保証や返品は','サイズが合うか心配','送料は販売ページ','保証期間と返品条件']
+
+_orig_fix_title=fix_title
+def fix_title(title,html='',existing=None):
+  t=re.sub(r'「[^」]*」','',title or '')
+  name,price,rating=extract(t,html)
+  for tok in name.split():
+    if len(tok)>=3:
+      t=t.replace(tok,'')
+  if '。' in t and len(t.split('。')[0])>=10:
+    t=t.split('。')[0]+'。'
+  return _orig_fix_title(t,html,existing)
+def apply_item(title,html,item,existing=None):
+  h=html or ''
+  if isinstance(item,dict):
+    name=item.get('clean_title') or item.get('itemName') or item.get('name') or ''
+    price=item.get('price') or item.get('itemPrice') or ''
+    avg=item.get('review_average') or item.get('reviewAverage') or item.get('rating')
+    cnt=item.get('review_count') or item.get('reviewCount') or item.get('rating_count')
+    if name and price and avg and cnt and '★' not in plain(h)[:300]:
+      h='<p><b>'+str(name)+'／参考価格：'+str(price)+'円／★'+str(avg)+'（'+str(cnt)+'件）</b></p>'+h
+  return apply(title,h,existing)
