@@ -145,3 +145,7 @@ def apply_item(title,html,item,existing=None):
     if name and price and avg and cnt and '★' not in plain(h)[:300]:
       h='<p><b>'+str(name)+'／参考価格：'+str(price)+'円／★'+str(avg)+'（'+str(cnt)+'件）</b></p>'+h
   return apply(title,h,existing)
+
+_orig_faq_html=faq_html
+def faq_html(name,seed,price,rating):
+  return re.sub(r'Q[0-9]+\.','Q.',_orig_faq_html(name,seed,price,rating))
