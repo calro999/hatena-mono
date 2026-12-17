@@ -659,7 +659,7 @@ def _qg_validate_article(self,html,title,product,*args,**kwargs):
     existing=product.get('existing_titles') if isinstance(product,dict) else None
     t,h,reasons=_qg_apply_item(title,html,product,existing)
     
-self.generated_title=t
+    self.generated_title=t
     passed,errors=_qg_orig_validate_article(self,h,t,product,*args,**kwargs)
     errors=list(errors or [])+['quality_gate: '+r for r in reasons]
     return (passed and not reasons),errors
