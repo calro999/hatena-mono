@@ -250,3 +250,17 @@ class HatenaAPI:
         except Exception as e:
             print(f"Failed to fetch recent entries from Hatena Blog: {e}")
             return []
+# dai20261217 quality gate: title catchcopy only; block defects before post/draft
+from quality_gate_20261217 import apply as _qg_apply
+_qg_orig_post=HatenaAPI.post_entry
+def _qg_post(self,title,html_content,*args,**kwargs):
+    try:
+        existing=self.get_recent_titles() or []
+    except Exception:
+        existing=[]
+    title,html_content,reasons=_qg_apply(title,html_content,existing)
+    if reasons:
+        print('[quality_gate] publish blocked:',reasons)
+        return False
+    return _qg_orig_post(self,title,html_content,*args,**kwargs)
+HatenaAPI.post_entry=_qg_post
