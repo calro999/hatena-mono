@@ -658,7 +658,8 @@ _qg_orig_validate_article=ArticleGenerator.validate_article
 def _qg_validate_article(self,html,title,product,*args,**kwargs):
     existing=product.get('existing_titles') if isinstance(product,dict) else None
     t,h,reasons=_qg_apply_item(title,html,product,existing)
-    self.generated_title=t
+    
+self.generated_title=t
     passed,errors=_qg_orig_validate_article(self,h,t,product,*args,**kwargs)
     errors=list(errors or [])+['quality_gate: '+r for r in reasons]
     return (passed and not reasons),errors
@@ -673,3 +674,27 @@ def _qg_check(self,item,*args,**kwargs):
         return False,'★評価・件数なし（捏造せず選定から外す）'
     return ok,reason
 ArticleGenerator.check_required_item_data=_qg_check
+
+def _qg_validate2(self,*args,**kwargs):
+    title=kwargs.get('title') or (args[1] if len(args)>1 else '')
+    html=kwargs.get('html_content') or kwargs.get('html') or (args[0] if args else '')
+    product=kwargs.get('item') or kwargs.get('product') or (args[2] if len(args)>2 else {})
+    existing=product.get('existing_titles') if isinstance(product,dict) else None
+    t,h,reasons=_qg_apply_item(title,html,product,existing)
+    self.generated_title=t
+    passed,errors=_qg_orig_validate_article(self,h,t,product)
+    errors=list(errors or [])+['quality_gate: '+r for r in reasons]
+    return (passed and not reasons),errors
+ArticleGenerator.validate_article=_qg_validate2
+def _qg_check2(self,item,*args,**kwargs):
+    ok,reason=_qg_orig_check(self,item,*args,**kwargs)
+    feat=str(item.get('features') or '') if isinstance(item,dict) else ''
+    import re as _re
+    m=_re.search(r'評価\s*([0-9]+(?:\.[0-9]+)?)',feat)
+    n=_re.search(r'レビュー\s*([0-9,]+)\s*件',feat)
+    avg=float(m.group(1)) if m else float(item.get('review_average') or item.get('reviewAverage') or 0) if isinstance(item,dict) else 0
+    cnt=int(n.group(1).replace(',','')) if n else int(item.get('review_count') or item.get('reviewCount') or 0) if isinstance(item,dict) else 0
+    if ok and not (avg>0 and cnt>0):
+        return False,'★評価・件数なし（捏造せず選定から外す）'
+    return ok,reason
+ArticleGenerator.check_required_item_data=_qg_check2
