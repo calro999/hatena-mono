@@ -57,6 +57,7 @@ jobs:
                   "affiliateUrl": f"https://hb.afl.rakuten.co.jp/hgc/test{idx}/",
                   "image_url": f"https://tshop.r10s.jp/testshop/cabinet/{idx}.jpg",
                   "caption": cap,
+                  'review_average': 4.5, 'review_count': 100,
               }
               ok, title, html = gen.generate_verified_article(prod, image_url=prod["image_url"], max_retries=3)
               plain_len = len(re.sub(r"<[^>]+>", "", html).strip())
