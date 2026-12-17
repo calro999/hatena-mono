@@ -599,6 +599,7 @@ def validate_quality(title,html,categories=None,existing_titles=None,**kw):
  return _strong_validate(title,html,categories,existing_titles,**kw)
 
 # da
+
 #i20261217 generation gate: title catchcopy only; no mall/product/price in title
 from quality_gate_20261217 import apply as _qg_apply,fix_title as _qg_fix_title,plain as _qg_plain
 _qg_orig_title=ArticleGenerator.generate_title
@@ -641,3 +642,34 @@ def _qg_verified2(self,product,*args,**kwargs):
         print('[quality_gate] publish blocked:',reasons)
     return (ok and not reasons),title,html
 ArticleGenerator.generate_verified_article=_qg_verified2
+
+_qg_orig_review=ArticleGenerator.generate_review_article
+def _qg_review(self,product,*args,**kwargs):
+    html=_qg_orig_review(self,product,*args,**kwargs)
+    title=getattr(self,'generated_title','') or ''
+    existing=product.get('existing_titles') if isinstance(product,dict) else None
+    title,html,reasons=_qg_apply_item(title,html,product,existing)
+    self.generated_title=title
+    if reasons:
+        print('[quality_gate] generation NG:',reasons)
+    return html
+ArticleGenerator.generate_review_article=_qg_review
+_qg_orig_validate_article=ArticleGenerator.validate_article
+def _qg_validate_article(self,html,title,product,*args,**kwargs):
+    existing=product.get('existing_titles') if isinstance(product,dict) else None
+    t,h,reasons=_qg_apply_item(title,html,product,existing)
+    self.generated_title=t
+    passed,errors=_qg_orig_validate_article(self,h,t,product,*args,**kwargs)
+    errors=list(errors or [])+['quality_gate: '+r for r in reasons]
+    return (passed and not reasons),errors
+ArticleGenerator.validate_article=_qg_validate_article
+_qg_orig_check=ArticleGenerator.check_required_item_data
+def _qg_check(self,item,*args,**kwargs):
+    ok,reason=_qg_orig_check(self,item,*args,**kwargs)
+    feat=str(item.get('features') or '') if isinstance(item,dict) else ''
+    avg=item.get('review_average') or item.get('reviewAverage') if isinstance(item,dict) else None
+    cnt=item.get('review_count') or item.get('reviewCount') if isinstance(item,dict) else None
+    if ok and not ((avg and cnt) or ('評価' in feat and '件' in feat)):
+        return False,'★評価・件数なし（捏造せず選定から外す）'
+    return ok,reason
+ArticleGenerator.check_required_item_data=_qg_check
