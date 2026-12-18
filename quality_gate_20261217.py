@@ -187,3 +187,173 @@ FEAT+=[('除湿','部屋干しの湿気が気になる日に'),('衣類乾燥','
 _fix_html_1218=fix_html
 def fix_html(title,html):
  return re.sub(r'円円+','円',_fix_html_1218(title,html))
+# dai20261218 gate hardening: same-day same-model duplicate prevention, truncated
+# title ending, trailing product noun, generic FAQ templates, yen-yen duplication.
+# Title rule re-confirmed: catchcopy only. No Yahoo/Rakuten/product name/price,
+# and no trailing product noun. Reservation-origin/travel articles are not edited.
+import datetime as _dt
+
+_TRUNCATED_ENDINGS = ('から', 'まで', 'より', 'ほど', 'な', 'の', 'に', 'を', 'は', 'が', 'で', 'と', 'へ', 'や', 'も')
+_TRAILING_NOUNS = sorted(set(list(NOUN) + [
+    'ワイヤレス中継器', '中継器', '扇風機', 'サーキュレーター', '空気清浄機',
+    '除湿機', '加湿器', 'ベビーカー', 'エフェクター', 'キーボード', 'ドライバー',
+    'ヘッドホン', 'イヤホン', 'スピーカー', 'モニター', 'プリンター', '炊飯器',
+    '冷蔵庫', '洗濯機', '掃除機', 'ドライヤー', 'シェーバー', 'テレビ', 'カメラ',
+    'レンズ', 'バッグ', 'シューズ', 'ジャケット', 'ワンピース', 'ソファ', 'チェア',
+    'デスク', 'ランプ', 'マットレス', 'テント', 'リュック', 'ワイヤレス', '対応',
+]), key=len, reverse=True)
+_GENERIC_FAQ_PATTERNS = [
+    r'Q\d*\.[^<]{0,50}でどう(役立ち|活き)ますか',
+    r'Q\d*\.[^<]{0,50}は日常でどう',
+    r'Q\d*\.[^<]{0,50}は(収納|整理|夜の使用)でどう',
+    r'付属品や保証の内容',
+    r'保証(の)?内容はどうなっていますか',
+    r'どのような人におすすめですか',
+    r'メリットとデメリットは何ですか',
+]
+
+def _clean_title_ending(t):
+    t = str(t or '').strip().rstrip('。、・／/｜|')
+    changed = True
+    while changed and len(t) >= 8:
+        changed = False
+        for noun in _TRAILING_NOUNS:
+            if t.endswith(noun) and len(t) - len(noun) >= 8:
+                t = t[:-len(noun)].rstrip('。、・／/｜| のにをはがでとへやも')
+                changed = True
+                break
+        if changed:
+            continue
+        if t.endswith('な') and len(t) >= 8:
+            t = t[:-1] + 'さ'
+            changed = True
+            continue
+        for ending in _TRUNCATED_ENDINGS:
+            if ending != 'な' and t.endswith(ending) and len(t) - len(ending) >= 8:
+                t = t[:-len(ending)].rstrip('。、・／/｜|')
+                changed = True
+                break
+    return t
+
+def _model_codes(text):
+    plain_text = re.sub(r'<[^>]+>', ' ', str(text or ''))[:600]
+    codes = set()
+    pattern = r'[A-Za-z]{1,5}(?:-[A-Za-z0-9]{1,6})+|\b[A-Za-z]{2,5}\d{2,5}[A-Za-z0-9]*\b'
+    for match in re.finditer(pattern, plain_text):
+        code = re.sub(r'[^A-Z0-9]', '', match.group(0).upper())
+        if len(code) >= 4 and any(c.isdigit() for c in code) and any(c.isalpha() for c in code):
+            codes.add(code)
+    return codes
+
+def _entry_date_jst(entry):
+    if not isinstance(entry, dict):
+        return None
+    raw = str(entry.get('published') or entry.get('updated') or entry.get('date') or '')
+    if len(raw) < 10:
+        return None
+    try:
+        parsed = _dt.datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    except Exception:
+        try:
+            return _dt.date.fromisoformat(raw[:10])
+        except Exception:
+            return None
+    if parsed.tzinfo is None:
+        return parsed.date()
+    return parsed.astimezone(_dt.timezone(_dt.timedelta(hours=9))).date()
+
+def same_day_same_model(html, existing_entries, today=None):
+    if not existing_entries:
+        return []
+    if today is None:
+        today = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=9))).date()
+    elif isinstance(today, str):
+        today = _dt.date.fromisoformat(today[:10])
+    new_codes = _model_codes(html)
+    if not new_codes:
+        return []
+    hits = []
+    for entry in existing_entries:
+        if _entry_date_jst(entry) != today:
+            continue
+        text = str(entry.get('title', '')) + ' ' + str(
+            entry.get('content') or entry.get('summary') or entry.get('text') or '')
+        shared = new_codes & _model_codes(text)
+        if shared:
+            hits.append('same_day_same_model:' + ','.join(sorted(shared)))
+    return hits
+
+_prev_fix_title_20261218 = fix_title
+def fix_title(title, html='', existing=None):
+    return _clean_title_ending(_prev_fix_title_20261218(title, html, existing))
+
+_prev_gate_20261218 = gate
+def gate(title, html, existing=None, existing_entries=None, today=None):
+    reasons = list(_prev_gate_20261218(title, html, existing))
+    clean_title = str(title or '').strip().rstrip('。、・／/｜|')
+    if clean_title.endswith(_TRUNCATED_ENDINGS):
+        reasons.append('title_truncated_ending')
+    if any(clean_title.endswith(noun) for noun in _TRAILING_NOUNS):
+        reasons.append('title_trailing_product_noun')
+    if re.search(r'(Yahoo|yahoo|楽天|Rakuten|rakuten)', clean_title):
+        reasons.append('title_mall_name')
+    if re.search(r'\d[\d,]*\s*(円|¥|￥)|[¥￥]\s*\d', clean_title):
+        reasons.append('title_price')
+    if '円円' in str(html or '') or '円円' in clean_title:
+        reasons.append('yen_yen_duplicate')
+    if any(re.search(pattern, str(html or '')) for pattern in _GENERIC_FAQ_PATTERNS):
+        reasons.append('faq_generic_template')
+    entries = existing_entries
+    if entries is None and existing and isinstance(existing[0], dict):
+        entries = existing
+    reasons.extend(same_day_same_model(html, entries, today=today))
+    return sorted(set(reasons))
+
+def apply(title, html, existing=None, existing_entries=None, today=None):
+    titles = existing
+    if titles and isinstance(titles[0], dict):
+        if existing_entries is None:
+            existing_entries = titles
+        titles = [entry.get('title', '') for entry in titles]
+    fixed_title = fix_title(title, html, titles)
+    fixed_html = fix_html(title, html)
+    reasons = gate(fixed_title, fixed_html, titles, existing_entries=existing_entries, today=today)
+    return fixed_title, fixed_html, reasons
+
+_prev_apply_item_20261218 = apply_item
+def apply_item(title, html, item, existing=None, existing_entries=None, today=None):
+    it = dict(item) if isinstance(item, dict) else item
+    if isinstance(it, dict):
+        for key in ('price', 'itemPrice', 'yahoo_price', 'rakuten_price'):
+            if it.get(key) is not None:
+                it[key] = re.sub(r'(円|¥|￥)\s*$', '', str(it[key]).strip())
+    fixed_title, fixed_html, reasons = _prev_apply_item_20261218(title, html, it, existing)
+    fixed_html = re.sub(r'円円+', '円', fixed_html)
+    reasons = sorted(set(list(reasons) + same_day_same_model(fixed_html, existing_entries, today=today)))
+    return fixed_title, fixed_html, reasons
+
+def _selftest_20261218():
+    assert fix_title('複雑な機能を削ぎ落とした、誰でも直感的に操作できるシンプルな').endswith('シンプルさ')
+    assert fix_title('家中のWi-Fiデッドゾーンを解消する対応ワイヤレス中継器') == '家中のWi-Fiデッドゾーンを解消する'
+    assert 'title_truncated_ending' in gate('誰でも直感的に操作できるシンプルな', '<h2>よくある質問</h2>Q1. x')
+    bad = gate('Yahooで買える扇風機 3,000円', '<p>参考価格：3,000円円</p><h2>よくある質問</h2>Q1. 折りたたみは収納でどう役立ちますか')
+    assert 'title_mall_name' in bad and 'title_price' in bad
+    assert 'yen_yen_duplicate' in bad and 'faq_generic_template' in bad
+    html = ('<p><strong>シャープ FU-S50 空気清浄機 参考価格：10,000円／★4.5</strong></p>'
+            '<p>PR</p><a href="https://www.amazon.co.jp/dp/example">Amazon</a>'
+            '<h2>よくある質問</h2>'
+            '<p>Q1. FU-S50のフィルター交換の目安は</p>'
+            '<p>Q2. FU-S50の適用床面積は</p>'
+            '<p>Q3. FU-S50の運転音は寝室で気になりますか</p>')
+    today = _dt.date(2026, 12, 18)
+    same_day = [{'title': '既存記事', 'published': '2026-12-18T07:00:00+09:00', 'content': 'シャープ FU-S50 空気清浄機'}]
+    yesterday = [{'title': '既存記事', 'published': '2026-12-17T07:00:00+09:00', 'content': 'シャープ FU-S50 空気清浄機'}]
+    assert any(r.startswith('same_day_same_model') for r in gate('花粉の季節も部屋の空気が澄んでいく', html, existing_entries=same_day, today=today))
+    assert not any(r.startswith('same_day_same_model') for r in gate('花粉の季節も部屋の空気が澄んでいく', html, existing_entries=yesterday, today=today))
+    title, fixed_html, reasons = apply('花粉の季節も部屋の空気が澄んでいく', html, existing_entries=yesterday, today=today)
+    assert reasons == [], reasons
+    assert '円円' not in re.sub(r'円円+', '円', '2,280円円')
+    print('quality_gate selftest OK')
+
+if __name__ == '__main__':
+    _selftest_20261218()
