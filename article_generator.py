@@ -95,18 +95,18 @@ class ArticleGenerator:
             short = (short[:30].rsplit(' ', 1)[0] if len(short) > 30 and ' ' in short[:30] else short[:30])
         noun = kw or cat
         hooks = [
-            f"毎日の{noun}選び、もう迷いたくない人へ。「{short}」が選ばれる理由",
-            f"「{short}」で変わる{noun}。選ぶ前に知りたい向き不向きを解説",
-            f"{noun}の不満はこれで終わり？「{short}」で変わる毎日",
-            f"地味にすごい{noun}。「{short}」が暮らしを変えるポイント",
-            f"買う前に知りたい「{short}」の本音。向く人・向かない人を正直に",
-            f"{noun}をもっとラクに。「{short}」で毎日の手間が減る理由",
-            f"写真で気になった「{short}」。性能と使い勝手を正直にチェック",
-            f"失敗したくない{noun}選び。「{short}」は本当に買いなのか",
-            f"「{short}」が人気なのは偶然じゃない。{noun}の決め手を解説",
-            f"朝のバタバタが変わる？「{short}」の使い勝手をチェック",
-            f"{noun}の悩み、もう抱えなくていい。「{short}」が選ばれる理由",
-            f"長く使える{noun}を探して。「{short}」にたどり着いた理由",
+            f"{noun}選びで迷わない｜{short}が選ばれる理由",
+            f"{noun}の悩みを軽くする｜{short}の向き不向きを解説",
+            f"毎日の手間がぐっと減る｜{short}の選び方ガイド",
+            f"買う前に知りたい本音｜{short}の向く人・向かない人",
+            f"{noun}の不満を解消｜{short}で変わる毎日",
+            f"失敗しない{noun}選び｜{short}は本当に買いか検証",
+            f"置き場所もお手入れも安心｜{short}をチェック",
+            f"長く使える{noun}を探す人へ｜{short}の決め手",
+            f"価格に見合うか気になる人へ｜{short}を解説",
+            f"迷ったらここを見る｜{short}の選び方ポイント",
+            f"日々のストレスを減らす｜{short}の活用ポイント",
+            f"{noun}を見直したい人へ｜{short}のメリットと注意点",
         ]
         seed = int(hashlib.md5((raw + kw).encode()).hexdigest()[:8], 16)
         existing = existing_titles if isinstance(existing_titles, list) else (product.get('existing_titles') or [])
@@ -387,16 +387,10 @@ class ArticleGenerator:
                     break
                 base = (base + " " + tok).strip()
             title = (base + "｜選び方と価格のポイントを解説") if base else "注目アイテムの選び方と価格のポイントを解説"
-        if len(title) < 40:
-            for tok in clean.split():
-                if tok in title:
-                    continue
-                cand = (title + " " + tok).strip()
-                if len(cand) > 58:
-                    continue
+        if len(title) < 40 and short and short not in title:
+            cand = (title + "｜" + short).strip()
+            if len(cand) <= 58:
                 title = cand
-                if len(title) >= 40:
-                    break
         for phrase in ["選び方のポイントと価格をチェック", "楽天市場で確認したい注目アイテム", "向いている人と注意点を解説"]:
             if len(title) >= 40:
                 break
