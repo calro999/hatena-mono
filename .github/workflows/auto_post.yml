@@ -66,3 +66,16 @@ jobs:
           else
             echo "No state changes"
           fi
+      - name: Quality gate check (non-blocking)
+        continue-on-error: true
+        run: |
+          python quality_gate_20261217.py
+          python - <<'PY'
+          from quality_gate_20261217 import apply_item
+          item={'title':'【楽天ランキング1位獲得】累計販売数13万台突破！高評価レビュー ケトル おしゃれ 電気ケトル NEW 1L ワンプッシュオープン 自動電源OFF 空焚き防止機能付き','price':'￥1,999','review_avg':3.8,'review_count':1557}
+          title,html,reasons=apply_item('寒暖差に振り回されない快適さ','<p>PR</p><h2>よくある質問（FAQ）</h2><h3>Q1. 沸騰時間は？</h3><p>A1. 数分です。</p>',item)
+          assert '電気ケトル NEW 1L' in html, html
+          assert '￥1,999円' not in html and '¥1,999円' not in html, html
+          assert '1,999円' in html and '★3.8' in html, html
+          print('quality preflight ok', reasons)
+          PY
