@@ -339,7 +339,7 @@ def _selftest_20261218():
     bad = gate('Yahooで買える扇風機 3,000円', '<p>参考価格：3,000円円</p><h2>よくある質問</h2>Q1. 折りたたみは収納でどう役立ちますか')
     assert 'title_mall_name' in bad and 'title_price' in bad
     assert 'yen_yen_duplicate' in bad and 'faq_generic_template' in bad
-    html = ('<p><strong>シャープ FU-S50 空気清浄機 参考価格：10,000円／★4.5</strong></p>'
+    html = ('<p><strong>シャープ FU-S50 空気清浄機 参考価格：10,000円／★4.5（10件）</strong></p>'
             '<p>PR</p><a href="https://www.amazon.co.jp/dp/example">Amazon</a>'
             '<h2>よくある質問</h2>'
             '<p>Q1. FU-S50のフィルター交換の目安は</p>'
