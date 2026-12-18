@@ -357,3 +357,32 @@ def _selftest_20261218():
 
 if __name__ == '__main__':
     _selftest_20261218()
+
+# dai20261219: opening fragment/yen prevention (word-boundary name, strip leading yen)
+_prev_apply_item_20261219 = apply_item
+def apply_item(title, html, item, existing=None, existing_entries=None, today=None):
+    it = dict(item) if isinstance(item, dict) else item
+    if isinstance(it, dict):
+        for key in ('price','itemPrice','yahoo_price','rakuten_price'):
+            if it.get(key) is not None:
+                it[key] = re.sub(r'^[¥￥]\s*|\s*(円|¥|￥)\s*$', '', str(it[key]).strip())
+        raw = str(it.get('title') or it.get('name') or it.get('clean_title') or '')
+        v = re.sub(r'【[^】]*】', ' ', raw)
+        v = re.sub(r'累計販売数\S*突破[！!]?|高評価レビュー|ランキング\d+位獲得', ' ', v)
+        v = re.sub(r'\s+', ' ', v).strip()
+        if len(v) > 60:
+            cut = v[:60].rsplit(' ', 1)[0].strip()
+            if len(cut) >= 20:
+                v = cut
+        if v:
+            it['name'] = v
+            it['clean_title'] = v
+    fixed_title, fixed_html, reasons = _prev_apply_item_20261219(title, html, it, existing, existing_entries=existing_entries, today=today)
+    fixed_html = re.sub(r'([¥￥])([0-9,]+)円', r'\2円', fixed_html)
+    return fixed_title, fixed_html, reasons
+_prev_gate_20261219 = gate
+def gate(title, html, *args, **kwargs):
+    reasons = list(_prev_gate_20261219(title, html, *args, **kwargs))
+    if re.search(r'[¥￥][0-9,]+円', html or ''):
+        reasons.append('yen_symbol_plus_en')
+    return sorted(set(reasons))
