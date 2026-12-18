@@ -264,3 +264,61 @@ def _qg_post(self,title,html_content,*args,**kwargs):
         return False
     return _qg_orig_post(self,title,html_content,*args,**kwargs)
 HatenaAPI.post_entry=_qg_post
+# dai20261218 same-day same-model duplicate prevention: fetch recent entries with
+# published date and body text, then pass them to the quality gate before posting.
+# This only guards new generated posts/drafts; it does not edit reservation-origin
+# or travel articles, and it does not stop the publishing workflow.
+def _qg_recent_entries_detail(self, max_items=60):
+    ns_atom = '{http://www.w3.org/2005/Atom}'
+    url = f'https://blog.hatena.ne.jp/{self.hatena_id}/{self.blog_id}/atom/entry'
+    entries = []
+    for _page in range(3):
+        headers = self._get_wsse_headers()
+        headers['Accept'] = 'application/atom+xml'
+        req = urllib.request.Request(url, headers=headers, method='GET')
+        with urllib.request.urlopen(req) as response:
+            if response.status not in (200, 201):
+                break
+            root = ET.fromstring(response.read())
+        for entry in root.findall(f'{ns_atom}entry'):
+            def _text(tag):
+                el = entry.find(f'{ns_atom}{tag}')
+                return el.text if el is not None and el.text else ''
+            entries.append({
+                'title': _text('title'),
+                'published': _text('published') or _text('updated'),
+                'updated': _text('updated'),
+                'content': _text('content') or _text('summary'),
+                'summary': _text('summary'),
+            })
+            if len(entries) >= max_items:
+                return entries
+        next_url = None
+        for link in root.findall(f'{ns_atom}link'):
+            if link.get('rel') == 'next' and link.get('href'):
+                next_url = link.get('href')
+                break
+        if not next_url:
+            break
+        url = next_url
+    return entries
+
+HatenaAPI.get_recent_entries_detail = _qg_recent_entries_detail
+_qg_prev_post_20261218 = HatenaAPI.post_entry
+def _qg_post_20261218(self, title, html_content, *args, **kwargs):
+    try:
+        entries = self.get_recent_entries_detail() or []
+    except Exception as e:
+        print(f'[quality_gate] recent entries detail fetch failed: {e}')
+        entries = []
+    if not entries:
+        return _qg_prev_post_20261218(self, title, html_content, *args, **kwargs)
+    existing = [entry.get('title', '') for entry in entries]
+    title, html_content, reasons = _qg_apply(
+        title, html_content, existing, existing_entries=entries)
+    if reasons:
+        print('[quality_gate] publish blocked:', reasons)
+        return False
+    return _qg_orig_post(self, title, html_content, *args, **kwargs)
+
+HatenaAPI.post_entry = _qg_post_20261218
