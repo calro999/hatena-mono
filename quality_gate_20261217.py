@@ -285,7 +285,11 @@ def same_day_same_model(html, existing_entries, today=None):
 
 _prev_fix_title_20261218 = fix_title
 def fix_title(title, html='', existing=None):
-    return _clean_title_ending(_prev_fix_title_20261218(title, html, existing))
+    t = _clean_title_ending(_prev_fix_title_20261218(title, html, existing))
+    t = re.sub(r'\s*｜\s*｜+\s*', '｜', t)
+    t = re.sub(r'^\s*｜\s*|\s*｜\s*$', '', t)
+    t = re.sub(r'\s{2,}', ' ', t).strip()
+    return t
 
 _prev_gate_20261218 = gate
 def gate(title, html, existing=None, existing_entries=None, today=None):
