@@ -254,7 +254,7 @@ class ArticleGenerator:
                     f'<a href="{esc(_url)}" target="_blank" rel="nofollow sponsored noopener" '
                     f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></div>')
         parts = []
-        parts.append('<p style="font-size:0.85em;color:#666;">PR</p>')
+        # PR表記は記事の一番最後に配置するため先頭には入れない
         if img:
             parts.append(f'<p style="text-align:center;"><img src="{esc(img)}" alt="{esc(title_raw[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>')
         parts.append(f'<div style="background:#fff8e1;border:2px solid #f0c040;border-radius:8px;padding:16px;margin:16px 0;text-align:center;"><div style="font-weight:bold;">{esc(title_raw[:80])}</div>' + (f'<div style="color:#666;">{esc(brand)}</div>' if brand else "") + f'<div style="font-size:1.6em;font-weight:bold;color:#bf0000;">{esc(price_label)}</div></div>')
@@ -506,7 +506,9 @@ class ArticleGenerator:
             add.append(p)
             cur += len(plain(p))
         mid = (f"<h2>{_html.escape(short)}を買う前に押さえたいこと</h2>" + "".join(add)) if add else ""
-        html = body + mid + "<h2>まとめ</h2>" + summary_p + cta + pr_p + faq_html  # ROOT_FIX_V6
+        if not pr_p:
+            pr_p = '<p style="font-size:0.8em;color:#888;margin-top:2em;">【PR】本記事にはアフィリエイトリンクを含みます。</p>'
+        html = body + mid + "<h2>まとめ</h2>" + summary_p + cta + faq_html + pr_p  # PR at very end
         for a, b in reps:
             html = html.replace(a, b)
         html = re.sub(r"(?<![0-9,])(\d{4,})円", lambda m: f"{int(m.group(1)):,}円", html)
