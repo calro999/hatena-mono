@@ -473,3 +473,35 @@ def _selftest_20261222():
 if __name__ == '__main__':
     _selftest_20261222()
     print('dai lead/pr/red-cta selftest ok')
+# dai20261222b: also run on the final apply() path (hatena_api.post_entry), idempotently
+_prev_dai_lead_cta_20261222 = _dai_lead_cta_20261222
+def _dai_lead_cta_20261222(html_text, item=None):
+    s = str(html_text or '')
+    for phrase in ('買ってから後悔したくない', '購入前に押さえておきたいポイントだけ',
+                   '結論とチェックポイントを先に確認すれば', '価格や在庫、キャンペーンは時期によって変わります'):
+        s = re.sub(r'<p[^>]*>(?:(?!</p>).)*?' + re.escape(phrase) + r'(?:(?!</p>).)*?</p>', '', s, flags=re.S)
+    if not (isinstance(item, dict) and (item.get('name') or item.get('clean_title') or item.get('title'))):
+        m = re.search(r'<p><b>([^<／]+)／参考価格', s)
+        if m:
+            item = {'name': _html_lib_20261222.unescape(m.group(1)).strip()}
+    return _prev_dai_lead_cta_20261222(s, item)
+
+_prev_apply_20261222 = apply
+def apply(title, html, existing=None, existing_entries=None, today=None):
+    fixed_title, fixed_html, reasons = _prev_apply_20261222(title, html, existing, existing_entries, today)
+    return fixed_title, _dai_lead_cta_20261222(fixed_html), reasons
+
+def _selftest_20261222b():
+    sample = ('<p><b>テスト商品／参考価格：1,980円／★4.5</b></p><p>本文です。</p>'
+              '<a href="https://item.rakuten.co.jp/example/">楽天でチェック</a>'
+              '<p>【PR】本記事はアフィリエイト広告を含みます。</p>')
+    once = _dai_lead_cta_20261222(sample)
+    twice = _dai_lead_cta_20261222(once)
+    assert twice.count('買ってから後悔したくない') == 1, twice
+    assert twice.count('【PR】') == 1, twice
+    assert twice.index('テスト商品') < twice.index('【PR】') < twice.index('参考価格'), twice
+    assert 'background:#d32f2f' in twice and '楽天市場で価格と在庫をチェック' in twice, twice
+
+if __name__ == '__main__':
+    _selftest_20261222b()
+    print('dai apply-path selftest ok')
