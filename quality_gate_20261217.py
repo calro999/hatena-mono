@@ -390,3 +390,86 @@ def gate(title, html, *args, **kwargs):
     if re.search(r'[¥￥][0-9,]+円', html or ''):
         reasons.append('yen_symbol_plus_en')
     return sorted(set(reasons))
+# dai20261222: attractive 3-line lead, PR after it (kept, out of description), red CTA buttons
+import html as _html_lib_20261222
+
+def _dai_lead_cta_20261222(html_text, item=None):
+    s = str(html_text or '')
+    s = re.sub(r'<p[^>]*>(?:(?!</p>).)*?(?:【PR】|アフィリエイト広告を含みます)(?:(?!</p>).)*?</p>', '', s, flags=re.S)
+    s = re.sub(r'【PR】[^<\n]{0,120}', '', s)
+    lead_inserted = [False]
+    def _cta_repl(m):
+        attrs, inner = m.group(1), m.group(2)
+        hm = re.search(r'href\s*=\s*["\']([^"\']+)["\']', attrs, re.I)
+        if not hm or '<img' in inner.lower():
+            return m.group(0)
+        href = hm.group(1)
+        text = re.sub(r'<[^>]+>', '', inner).strip()
+        if not text:
+            return m.group(0)
+        low = href.lower()
+        aff_domains = ('amazon.co.jp', 'rakuten.co.jp', 'shopping.yahoo', 'a8.net', 'valuecommerce', 'moshimo', 'felmat', 'accesstrade', 'link-a.net')
+        aff_words = ('Amazonで', '楽天で', '楽天市場で', 'Yahoo', '公式サイト', '購入する', 'チェックする', '価格を見る')
+        if not (any(d in low for d in aff_domains) or any(w in text for w in aff_words)):
+            return m.group(0)
+        if 'amazon' in low or 'Amazon' in text:
+            label = '▶ Amazonで価格と在庫をチェック'
+        elif 'rakuten' in low or '楽天' in text:
+            label = '▶ 楽天市場で価格と在庫をチェック'
+        elif 'yahoo' in low or 'Yahoo' in text:
+            label = '▶ Yahoo!ショッピングで価格と在庫をチェック'
+        elif '公式' in text:
+            label = '▶ 公式サイトで詳しく見る'
+        else:
+            label = text if text.startswith('▶') else '▶ ' + text
+        style = ('display:inline-block;background:#d32f2f;color:#ffffff;padding:14px 30px;'
+                 'border-radius:999px;font-weight:bold;font-size:16px;text-decoration:none;'
+                 'box-shadow:0 3px 8px rgba(211,47,47,0.35);line-height:1.4;')
+        btn = '<a href="%s" target="_blank" rel="nofollow sponsored noopener" style="%s">%s</a>' % (href, style, _html_lib_20261222.escape(label))
+        if not lead_inserted[0]:
+            lead_inserted[0] = True
+            lead = ('<p style="text-align:center;color:#555555;margin:18px 0 8px;">'
+                    '価格や在庫、キャンペーンは時期によって変わります。気になる方は、最新情報をこちらでチェックしてみてください。</p>')
+            return lead + '<div style="text-align:center;margin:10px 0 20px;">' + btn + '</div>'
+        return btn
+    s = re.sub(r'<a\b([^>]*)>(.*?)</a>', _cta_repl, s, flags=re.S | re.I)
+    name = ''
+    if isinstance(item, dict):
+        name = str(item.get('clean_title') or item.get('name') or item.get('title') or item.get('itemName') or '').strip()
+    name = re.sub(r'\s+', ' ', re.sub(r'【[^】]*】', '', name)).strip() or 'この商品'
+    if len(name) > 36:
+        name = name[:36].rstrip() + '…'
+    esc = _html_lib_20261222.escape(name)
+    lines = [
+        '「%s」が気になっているけれど、買ってから後悔したくない——そんな方にこそ読んでほしい内容です。' % esc,
+        '価格や特徴、向いている人・向いていない人を、購入前に押さえておきたいポイントだけに絞って分かりやすくまとめました。',
+        '結論とチェックポイントを先に確認すれば、自分に合うかどうかを短時間で判断できます。気になる点からどうぞ。',
+    ]
+    lead_html = ('<p style="font-size:18px;font-weight:bold;line-height:1.7;margin:0 0 6px;">%s</p>' % lines[0]
+                 + '<p style="line-height:1.8;margin:0 0 6px;">%s</p>' % lines[1]
+                 + '<p style="line-height:1.8;margin:0 0 10px;">%s</p>' % lines[2])
+    pr_html = ('<p style="font-size:12px;color:#777777;margin:8px 0 16px;">'
+               '【PR】本記事はアフィリエイト広告を含みます。リンク先で購入されると、運営者に報酬が支払われる場合があります。</p>')
+    return lead_html + pr_html + s.lstrip()
+
+_prev_apply_item_20261222 = apply_item
+def apply_item(title, html, item, existing=None, existing_entries=None, today=None):
+    fixed_title, fixed_html, reasons = _prev_apply_item_20261222(title, html, item, existing, existing_entries, today)
+    return fixed_title, _dai_lead_cta_20261222(fixed_html, item), reasons
+
+def _selftest_20261222():
+    sample = ('<div><img src="x.jpg"></div><p>本文です。</p>'
+              '<div style="text-align:center;"><a href="https://www.amazon.co.jp/dp/EXAMPLE" '
+              'style="background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;">Amazonでチェック</a></div>'
+              '<p style="font-size:12px;color:#888;">【PR】本記事はアフィリエイト広告を含みます。</p>')
+    out = _dai_lead_cta_20261222(sample, {'name': 'テスト商品'})
+    head = re.sub(r'<[^>]+>', '', out.split('【PR】')[0])
+    assert out.count('【PR】') == 1, out
+    assert len(head) >= 120, head
+    assert out.index('テスト商品') < out.index('【PR】') < out.index('本文です'), out
+    assert 'background:#d32f2f' in out and 'linear-gradient' not in out, out
+    assert 'Amazonで価格と在庫をチェック' in out, out
+
+if __name__ == '__main__':
+    _selftest_20261222()
+    print('dai lead/pr/red-cta selftest ok')
