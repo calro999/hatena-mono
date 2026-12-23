@@ -719,3 +719,65 @@ def _post8(title,html,args,kwargs):
     except Exception as e:
         print('FIX9_ERR',repr(e))
         return html
+# dai20261224d: Amazon label must be a red CTA link, never plain text.
+# Root cause: an earlier backreference replacement was stored as chr(1)/chr(2),
+# stripping the anchor tags. This final guard rebuilds the CTA and blocks
+# posting if a plain Amazon label still remains outside any anchor.
+def _dai_amz_cta(url):
+    return ('<p style="text-align:center;margin:16px 0"><a href="'+url+'" target="_blank" rel="nofollow sponsored noopener" '
+            'style="display:inline-block;background:#c0392b;color:#ffffff;padding:12px 24px;border-radius:8px;font-weight:bold;text-decoration:none">'
+            '▶ Amazonでも同じ商品を探す</a></p>')
+def _dai_amz_fix(h,name=''):
+    h=(h or '').replace(chr(1),'').replace(chr(2),'')
+    urls=re.findall(r'href="([^"]*(?:amazon|amzn)[^"]*)"',h,re.I)
+    if urls:
+        url=urls[0].replace('&amp;','&')
+    else:
+        q=str(name or '')
+        if len(q)<4:
+            m=re.search(r'alt="([^"]+)"',h)
+            q=m.group(1) if m else q
+        q=re.sub(r'【[^】]*】','',q)
+        q=re.sub(r'[ ]+',' ',q).strip()[:80] or '商品'
+        tag=__import__('os').environ.get('AMAZON_ASSOCIATE_TAG','') or 'mattan0290c-22'
+        quote=__import__('urllib.parse',fromlist=['quote']).quote
+        url='https://www.amazon.co.jp/s?k='+quote(q)+'&tag='+tag
+    cta=_dai_amz_cta(url)
+    pat=r'(?:<p[^>]*>[ ]*)?<a[^>]+href="[^"]*(?:amazon|amzn)[^"]*"[^>]*>[^<]*</a>(?:[ ]*</p>)?'
+    if re.search(pat,h,re.I):
+        h=re.sub(pat,lambda m:cta,h,count=1,flags=re.I)
+        h=re.sub(pat,'',h,flags=re.I)
+    else:
+        plain=r'(?:<p[^>]*>)?[^<]{0,3}(?:Amazonでも同じ商品を探す|▶[ ]*Amazonで価格と在庫をチェック|Amazonで価格と在庫をチェック)[^<]{0,3}(?:</p>)?'
+        if re.search(plain,h):
+            h=re.sub(plain,lambda m:cta,h,count=1)
+        elif '<h2' in h and 'よくある質問' in h:
+            h=re.sub(r'<h2[^>]*>[^<]*よくある質問',lambda m:cta+m.group(0),h,count=1)
+        else:
+            h=h+cta
+    return h
+def _dai_amz_wrap(o):
+    def _f(title,html,*a,**k):
+        r=o(title,html,*a,**k)
+        if isinstance(r,tuple) and len(r)>=2 and isinstance(r[1],str):
+            name=''
+            for x in a:
+                if isinstance(x,dict):
+                    name=x.get('name') or x.get('itemName') or x.get('title') or name
+            if isinstance(title,dict):
+                name=title.get('name') or title.get('itemName') or title.get('title') or name
+            h=_dai_amz_fix(r[1],name)
+            reasons=list(r[2]) if len(r)>2 and isinstance(r[2],(list,tuple)) else []
+            outside=re.sub(r'<a[^>]*>[^<]*</a>','',h)
+            if 'Amazonでも同じ商品を探す' in outside and 'amazon-cta-plain' not in reasons:
+                reasons.append('amazon-cta-plain')
+            print('DAI_AMZ_CTA red_link',('background:#c0392b' in h),'plain_outside',('Amazonでも同じ商品を探す' in outside))
+            return (r[0],h,reasons)+r[3:]
+        return r
+    return _f
+for _nm10 in ('apply','apply_item'):
+    if _nm10 in globals():
+        globals()[_nm10]=_dai_amz_wrap(globals()[_nm10])
+assert 'background:#c0392b' in _dai_amz_fix('<p>'+chr(1)+'Amazonでも同じ商品を探す'+chr(2)+'</p>','タイガー JPI-S10NK')
+assert 'amazon.co.jp' in _dai_amz_fix('<p>Amazonでも同じ商品を探す</p>','タイガー JPI-S10NK')
+assert _dai_amz_fix('<a href="https://www.amazon.co.jp/s?k=x">Amazonでも同じ商品を探す</a>').count('Amazonでも同じ商品を探す')==1
