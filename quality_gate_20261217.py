@@ -522,7 +522,8 @@ def title_issues(title,html='',product_name=''):
     if tt and bt and not (tt & bt): out.append('タイトル/本文商品不一致:タイトル='+','.join(sorted(tt))+' 本文='+','.join(sorted(bt)))
     return out
 _prev_gate_20261224=gate
-def gate(title,html,existing=None,product_name=''):
+def gate(title, html, existing=None, product_name='', **kw):
+    if existing is None: existing=kw.get('existing_entries')
     bad=title_issues(title,html,product_name)
     return bad if bad else _prev_gate_20261224(title,html,existing,product_name)
 _prev_apply_20261224=apply
