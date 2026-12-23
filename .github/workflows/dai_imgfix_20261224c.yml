@@ -1,0 +1,19 @@
+name: dai_imgfix_20261224c
+on:
+  workflow_dispatch:
+jobs:
+  imgfix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - env:
+          HATENA_USER_ID: ${{ secrets.HATENA_USER_ID }}
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+        run: python dai_imgfix_20261224c.py
