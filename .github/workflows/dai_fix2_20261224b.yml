@@ -1,0 +1,78 @@
+name: dai_fix2_20261224b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    env:
+      HATENA_ID: ${{ secrets.HATENA_ID }}
+      HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+      HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: patch generation and repair entries
+        run: |
+          grep -rn "hbb\|ensure_rating\|ensure_images" --include='*.py' . | head -40
+          python3 - <<'PY'
+          import re,os,urllib.request,urllib.parse,html as H,hashlib,base64,datetime,xml.etree.ElementTree as ET
+          p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read();orig=s
+          if 'dai_fix2_hbb' not in s:
+              s+='''
+          # dai_fix2_hbb
+          import re as _re2, urllib.parse as _up2, html as _h2
+          def _fix_hbb(html):
+              def _r(m):
+                  q=_up2.parse_qs(_up2.urlparse(_h2.unescape(m.group(1))).query);pc=(q.get('pc') or [''])[0]
+                  return 'src="'+pc+'"' if pc else m.group(0)
+              return _re2.sub(r'src="(https://hbb\.afl\.rakuten\.co\.jp/[^"]+)"',_r,html)
+          for _nm in ('ensure_rating','ensure_images'):
+              if _nm in globals():
+                  _o=globals()[_nm]
+                  globals()[_nm]=(lambda o: lambda html,*a,**k: _fix_hbb(o(_fix_hbb(html),*a,**k)))(_o)
+          '''
+          open(p,'w',encoding='utf-8').write(s);print('PATCHED',s!=orig)
+          import py_compile;py_compile.compile(p,doraise=True)
+          def fix_hbb(html):
+              def r(m):
+                  q=urllib.parse.parse_qs(urllib.parse.urlparse(H.unescape(m.group(1))).query);pc=(q.get('pc') or [''])[0]
+                  return 'src="'+pc+'"' if pc else m.group(0)
+              return re.sub(r'src="(https://hbb\.afl\.rakuten\.co\.jp/[^"]+)"',r,html)
+          uid=os.environ.get('HATENA_ID','');key=os.environ.get('HATENA_API_KEY','');blog=os.environ.get('HATENA_BLOG_ID') or 'mono-repo.hatenablog.jp'
+          print('ENV',bool(uid),bool(key),blog)
+          def wsse():
+              nonce=os.urandom(16);created=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+              digest=base64.b64encode(hashlib.sha1(nonce+created.encode()+key.encode()).digest()).decode()
+              return 'UsernameToken Username="%s", PasswordDigest="%s", Nonce="%s", Created="%s"'%(uid,digest,base64.b64encode(nonce).decode(),created)
+          def req(u,method='GET',data=None):
+              r=urllib.request.Request(u,data=data,method=method,headers={'X-WSSE':wsse(),'Content-Type':'application/atom+xml;type=entry','User-Agent':'Mozilla/5.0'})
+              with urllib.request.urlopen(r,timeout=30) as x:return x.status,x.read().decode('utf-8','ignore')
+          NS={'a':'http://www.w3.org/2005/Atom','app':'http://www.w3.org/2007/app'}
+          ET.register_namespace('',NS['a']);ET.register_namespace('app',NS['app'])
+          base='https://blog.hatena.ne.jp/%s/%s/atom/entry'%(uid,blog)
+          fixed=checked=0;url=base
+          for page in range(4):
+              st,feed=req(url);root=ET.fromstring(feed);entries=root.findall('a:entry',NS)
+              print('FEED',page,st,len(entries))
+              for e in entries:
+                  checked+=1;content=e.find('a:content',NS);title=(e.findtext('a:title',default='',namespaces=NS))
+                  if content is None or not content.text:continue
+                  new=fix_hbb(content.text)
+                  if new==content.text:continue
+                  edit=[l.get('href') for l in e.findall('a:link',NS) if l.get('rel')=='edit'][0]
+                  content.text=new
+                  st2,resp=req(edit,'PUT',ET.tostring(e,encoding='utf-8'))
+                  fixed+=1;print('FIXED',st2,title[:60])
+              nxt=[l.get('href') for l in root.findall('a:link',NS) if l.get('rel')=='next']
+              if not nxt:break
+              url=nxt[0]
+          print('REPAIR checked',checked,'fixed',fixed)
+          PY
+      - name: commit
+        run: |
+          git config user.name calro999;git config user.email calro999@users.noreply.github.com
+          git add quality_gate_20261217.py;git diff --cached --quiet || git commit -m 'fix: hbb image direct URL (dai20261224b)';git push
