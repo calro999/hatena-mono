@@ -642,3 +642,64 @@ for _nm in ('apply','apply_item'):
     if _nm in globals():
         _o=globals()[_nm]
         globals()[_nm]=(lambda o: lambda title,html,*a,**k: o(title,_prep7(title,html,a,k),*a,**k))(_o)
+      
+# dai_fix8 review_avg key + rebuild Amazon anchor + rating/price at very head
+import re as _re8, os as _os8, urllib.parse as _up8
+def _post8(title,html,args,kwargs):
+    if not isinstance(html,str): return html
+    name=''; rate=None; cnt=None; price=None
+    for o in list(args)+list(kwargs.values()):
+        if isinstance(o,dict):
+            name=o.get('name') or o.get('title') or o.get('item_name') or name
+            rate=o.get('review_avg') or o.get('review_rate') or o.get('review_average') or o.get('reviewAverage') or rate
+            cnt=o.get('review_count') or o.get('reviewCount') or cnt
+            price=o.get('price') or o.get('itemPrice') or price
+    plain=_re8.sub(r'<[^>]+>',' ',html)
+    if not rate or cnt is None:
+        m=_re8.search(r'★\s*([0-9]+(?:\.[0-9]+)?)[^0-9]{0,12}([0-9,]+)\s*件',plain)
+        if m: rate,cnt=m.group(1),m.group(2)
+    if not price:
+        m=_re8.search(r'([0-9,]+)円',plain)
+        if m: price=m.group(1)
+    bits=[]
+    if price: bits.append('価格：%s円'%format(int(str(price).replace(',','')),','))
+    if rate and cnt is not None: bits.append('楽天市場評価：★%.2f（%s件）'%(float(rate),format(int(str(cnt).replace(',','')),',')))
+    head=plain[:300]
+    if bits and ('★' not in head or '円' not in head):
+        html='<p>'+'　'.join(bits)+'</p>'+html
+    html=_re8.sub(r'(<a[^>]+href="[^"]*amazon[^"]*"[^>]*>)[^<]*(</a>)',lambda m:m.group(1)+'Amazonでも同じ商品を探す'+m.group(2),html,flags=_re8.I)
+    anchors=_re8.findall(r'<a[^>]*>\s*Amazonでも同じ商品を探す\s*</a>',html)
+    if len(anchors)>1:
+        seen=[0]
+        def _dedupe(m):
+            seen[0]+=1
+            return m.group(0) if seen[0]==1 else ''
+        html=_re8.sub(r'<a[^>]*>\s*Amazonでも同じ商品を探す\s*</a>',_dedupe,html)
+    elif not anchors:
+        kw=str(name or title)[:80]
+        tag=_os8.environ.get('AMAZON_ASSOCIATE_TAG','')
+        url='https://www.amazon.co.jp/s?k='+_up8.quote(kw)+(('&tag='+tag) if tag else '')
+        cta='<p><a href="'+url+'" target="_blank" rel="nofollow sponsored noopener">Amazonでも同じ商品を探す</a></p>'
+        if 'Amazonでも同じ商品を探す' in html:
+            html=_re8.sub(r'(?:<p[^>]*>)?[^<]{0,3}Amazonでも同じ商品を探す[^<]{0,3}(?:</p>)?',lambda m:cta,html,count=1)
+        else:
+            html=html+cta
+    print('FIX8 head_star', '★' in _re8.sub(r'<[^>]+>',' ',html)[:300], 'amazon', len(_re8.findall(r'<a[^>]*>\s*Amazonでも同じ商品を探す\s*</a>',html)))
+    return html
+for _nm8 in ('apply','apply_item'):
+    if _nm8 in globals():
+        _o8=globals()[_nm8]
+        def _wrap8(o):
+            def _f(title,html,*a,**k):
+                r=o(title,html,*a,**k)
+                if isinstance(r,tuple) and len(r)>=2 and isinstance(r[1],str):
+                    h=_post8(title,r[1],a,k)
+                    reasons=r[2] if len(r)>2 else []
+                    if isinstance(reasons,(list,tuple)):
+                        head=_re8.sub(r'<[^>]+>',' ',h)[:300]
+                        reasons=[x for x in reasons if not ('★' in str(x) and '★' in head) and not ('Amazon' in str(x) and len(_re8.findall(r'<a[^>]*>\s*Amazonでも同じ商品を探す\s*</a>',h))==1)]
+                        return (r[0],h,reasons)+r[3:]
+                    return (r[0],h)+r[2:]
+                return r
+            return _f
+        globals()[_nm8]=_wrap8(_o8)
