@@ -1,0 +1,45 @@
+name: dai_fix6_20261224b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: diag and patch
+        run: |
+          pip install -q requests
+          grep -n -B3 -A12 "Amazon label mismatch" quality_gate_20261217.py || true
+          grep -rn "quality_gate.apply\|from quality_gate import\|import quality_gate" --include='*.py' . | head -20 || true
+          python3 - <<'PY'
+          import re
+          p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read();orig=s
+          if 'dai_fix6_head' not in s:
+              s+='''
+          # dai_fix6_head move price/rating found in title/body to head; normalize Amazon anchors
+          import re as _re6
+          if 'apply' in globals():
+              _a6=apply
+              def apply(title,html,*a,**k):
+                  if isinstance(html,str):
+                      html=_re6.sub(r'(<a[^>]+href="[^"]*amazon[^"]*"[^>]*>)[^<]*(</a>)',r'\1▶ Amazonでも同じ商品を探す\2',html,flags=_re6.I)
+                      head=html[:1500];bits=[]
+                      m=_re6.search(r'[¥￥]([0-9,]+)',str(title)) or _re6.search(r'([0-9,]+)円',html)
+                      if m and not _re6.search(r'[0-9,]+円',head):bits.append('価格：%s円'%m.group(1))
+                      r=_re6.search(r'★\s*([0-9.]+)[^0-9]{0,12}([0-9,]+)\s*件',html)
+                      if r and '★' not in head:bits.append('楽天市場評価：★%s（%s件）'%(r.group(1),r.group(2)))
+                      if bits:html='<p>'+'　'.join(bits)+'</p>'+html
+                  return _a6(title,html,*a,**k)
+          '''
+          open(p,'w',encoding='utf-8').write(s);print('PATCHED',s!=orig)
+          import py_compile;py_compile.compile(p,doraise=True);print('COMPILE_OK')
+          PY
+      - name: commit
+        run: |
+          git config user.name calro999;git config user.email calro999@users.noreply.github.com
+          git add quality_gate_20261217.py;git diff --cached --quiet || git commit -m 'fix: head price/rating + Amazon anchor normalize (dai20261224b)';git stash push -u;git pull --rebase;git push
