@@ -17,7 +17,7 @@ jobs:
           python-version: '3.11'
       - name: patch generation and repair entries
         run: |
-          grep -rn "hbb\|ensure_rating\|ensure_images" --include='*.py' . | head -40
+          grep -rn "hbb\|ensure_rating\|ensure_images" --include='*.py' . | head -40 || true
           python3 - <<'PY'
           import re,os,urllib.request,urllib.parse,html as H,hashlib,base64,datetime,xml.etree.ElementTree as ET
           p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read();orig=s
@@ -26,6 +26,7 @@ jobs:
           # dai_fix2_hbb
           import re as _re2, urllib.parse as _up2, html as _h2
           def _fix_hbb(html):
+              if not isinstance(html,str): return html    
               def _r(m):
                   q=_up2.parse_qs(_up2.urlparse(_h2.unescape(m.group(1))).query);pc=(q.get('pc') or [''])[0]
                   return 'src="'+pc+'"' if pc else m.group(0)
