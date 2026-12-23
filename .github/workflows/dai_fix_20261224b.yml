@@ -1,0 +1,59 @@
+name: dai_fix_20261224b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: patch gate signature and audit images
+        run: |
+          python3 - <<'PY'
+          import re,urllib.request,html as H,collections,json
+          p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read();orig=s
+          s=s.replace("def gate(title, html, existing=None, product_name=''):","def gate(title, html, existing=None, product_name='', **kw):\n    if existing is None: existing=kw.get('existing_entries')")
+          # generic fallback if spacing differs
+          if s==orig:
+              s=re.sub(r"def gate\(title,\s*html,\s*existing=None,\s*product_name='[^']*'\):", "def gate(title, html, existing=None, product_name='', **kw):\n    if existing is None: existing=kw.get('existing_entries')", s)
+          open(p,'w',encoding='utf-8').write(s);print('PATCHED',s!=orig)
+          import importlib.util;spec=importlib.util.spec_from_file_location('qg',p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+          print('SELFTEST',m.gate('テスト商品の口コミと評判','<p>価格1,000円 ★4.50（100件）</p><h2>メリット</h2><p>'+'あ'*3000+'</p>',existing_entries=[]))
+          UA={'User-Agent':'Mozilla/5.0'}
+          def get(u):
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=20) as r:return r.status,r.read().decode('utf-8','ignore')
+              except Exception as e:return getattr(e,'code',0),str(e)
+          urls=[]
+          for pg in ['https://mono-repo.hatenablog.jp/','https://mono-repo.hatenablog.jp/?page=2']:
+              st,body=get(pg);urls+=re.findall(r'href="(https://mono-repo\.hatenablog\.jp/entry/[^"]+)"',body)
+          urls=list(dict.fromkeys(urls))[:30];print('ENTRIES',len(urls))
+          tot=broken=dup=0
+          for u in urls:
+              st,body=get(u)
+              mm=re.search(r'class="entry-content".*?(?=entry-footer|</article>)',body,re.S)
+              seg=mm.group(0) if mm else body
+              imgs=re.findall(r'<img[^>]+src="([^"]+)"',seg)
+              imgs=[H.unescape(i) for i in imgs if 'hatena' not in i and 'profile' not in i]
+              c=collections.Counter(imgs);d=[k for k,v in c.items() if v>1]
+              bad=[]
+              for i in dict.fromkeys(imgs):
+                  try:
+                      req=urllib.request.Request(i,headers=UA,method='GET')
+                      with urllib.request.urlopen(req,timeout=15) as r:
+                          if r.status>=400:bad.append((r.status,i))
+                  except Exception as e:bad.append((getattr(e,'code',str(e)),i))
+              tot+=len(imgs);broken+=len(bad);dup+=len(d)
+              print(json.dumps({'url':u,'imgs':len(imgs),'uniq':len(set(imgs)),'dup':d,'bad':bad},ensure_ascii=False))
+          print('SUMMARY entries',len(urls),'imgs',tot,'broken',broken,'dup_srcs',dup)
+          PY
+      - name: commit patch
+        run: |
+          git config user.name calro999;git config user.email calro999@users.noreply.github.com
+          git add quality_gate_20261217.py
+          git diff --cached --quiet || git commit -m 'fix: gate() existing_entries kwarg crash (dai20261224b)'
+          git push
