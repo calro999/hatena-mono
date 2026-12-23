@@ -592,3 +592,18 @@ if 'apply' in globals():
         if isinstance(r,tuple) and len(r)>=2 and isinstance(r[1],str):
             return (r[0],r[1].replace('Amazonで価格と在庫をチェック','Amazonでも同じ商品を探す'))+r[2:]
         return r
+
+# dai_fix6_head move price/rating found in title/body to head; normalize Amazon anchors
+import re as _re6
+if 'apply' in globals():
+    _a6=apply
+    def apply(title,html,*a,**k):
+        if isinstance(html,str):
+            html=_re6.sub(r'(<a[^>]+href="[^"]*amazon[^"]*"[^>]*>)[^<]*(</a>)',r'▶ Amazonでも同じ商品を探す',html,flags=_re6.I)
+            head=html[:1500];bits=[]
+            m=_re6.search(r'[¥￥]([0-9,]+)',str(title)) or _re6.search(r'([0-9,]+)円',html)
+            if m and not _re6.search(r'[0-9,]+円',head):bits.append('価格：%s円'%m.group(1))
+            r=_re6.search(r'★\s*([0-9.]+)[^0-9]{0,12}([0-9,]+)\s*件',html)
+            if r and '★' not in head:bits.append('楽天市場評価：★%s（%s件）'%(r.group(1),r.group(2)))
+            if bits:html='<p>'+'　'.join(bits)+'</p>'+html
+        return _a6(title,html,*a,**k)
