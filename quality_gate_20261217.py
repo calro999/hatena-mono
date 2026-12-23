@@ -539,3 +539,20 @@ def _selftest_20261224():
     assert not title_issues('手のひらサイズでいつでもどこでも身だしなみをスマートに整える','<p>「TOKAIZ Lite 電気シェーバー メンズ 髭剃り ミニ」が気になっている</p>')
 if __name__=='__main__':
     _selftest_20261224(); print('dai title-gate selftest ok')
+
+# dai_fix4_hbb
+import re as _re4, urllib.parse as _up4, html as _h4
+def _direct4(u):
+    if isinstance(u,str) and 'hbb.afl.rakuten.co.jp' in u:
+        q=_up4.parse_qs(_up4.urlparse(_h4.unescape(u)).query);pc=(q.get('pc') or [''])[0]
+        return pc or u
+    return u
+def _fix_html4(html):
+    if not isinstance(html,str):return html
+    return _re4.sub(r'src="(https://hbb\.afl\.rakuten\.co\.jp/[^"]+)"',lambda m:'src="'+_direct4(m.group(1))+'"',html)
+if 'apply' in globals():
+    _a4=apply
+    def apply(title,html,*a,**k):
+        r=_a4(title,_fix_html4(html),*a,**k)
+        if isinstance(r,tuple) and len(r)>=2:return (r[0],_fix_html4(r[1]))+r[2:]
+        return r
