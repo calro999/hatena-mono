@@ -599,7 +599,7 @@ if 'apply' in globals():
     _a6=apply
     def apply(title,html,*a,**k):
         if isinstance(html,str):
-            html=_re6.sub(r'(<a[^>]+href="[^"]*amazon[^"]*"[^>]*>)[^<]*(</a>)',r'▶ Amazonでも同じ商品を探す',html,flags=_re6.I)
+            html=_re6.sub(r'(<a[^>]+href="[^"]*amazon[^"]*"[^>]*>)[^<]*(</a>)',r'Amazonでも同じ商品を探す',html,flags=_re6.I)
             head=html[:1500];bits=[]
             m=_re6.search(r'[¥￥]([0-9,]+)',str(title)) or _re6.search(r'([0-9,]+)円',html)
             if m and not _re6.search(r'[0-9,]+円',head):bits.append('価格：%s円'%m.group(1))
@@ -607,3 +607,38 @@ if 'apply' in globals():
             if r and '★' not in head:bits.append('楽天市場評価：★%s（%s件）'%(r.group(1),r.group(2)))
             if bits:html='<p>'+'　'.join(bits)+'</p>'+html
         return _a6(title,html,*a,**k)
+
+# dai_fix7_rating fetch Rakuten rating when head lacks it; exact Amazon label
+import re as _re7, os as _os7, json as _json7, urllib.request as _ur7, urllib.parse as _up7
+def _rating7(title,args,kwargs):
+    kw=''
+    for o in list(args)+list(kwargs.values()):
+        if isinstance(o,dict):
+            kw=o.get('name') or o.get('title') or o.get('keyword') or kw
+            if o.get('review_average') and o.get('review_count'):return float(o['review_average']),int(o['review_count'])
+    kw=str(kw or title)
+    kw=_re7.sub(r'【[^】]*】|口コミ|評判|レビュー|[¥￥][0-9,]+',' ',kw).strip()[:60]
+    app=_os7.environ.get('RAKUTEN_APP_ID','');key=_os7.environ.get('RAKUTEN_ACCESS_KEY','')
+    if not app or not kw:return None
+    for base in ('https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601','https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601'):
+        try:
+            q=_up7.urlencode({'applicationId':app,'accessKey':key,'keyword':kw,'format':'json','hits':10,'sort':'-reviewCount'})
+            with _ur7.urlopen(base+'?'+q,timeout=15) as r:data=_json7.loads(r.read())
+            for w in data.get('Items',[]):
+                it=w.get('Item',w)
+                if float(it.get('reviewAverage') or 0)>0 and int(it.get('reviewCount') or 0)>0:
+                    return float(it['reviewAverage']),int(it['reviewCount'])
+        except Exception as e:
+            print('RATING_FETCH_FAIL',base,type(e).__name__)
+    return None
+def _prep7(title,html,args,kwargs):
+    if not isinstance(html,str):return html
+    html=_re7.sub(r'(<a[^>]+href="[^"]*amazon[^"]*"[^>]*>)[^<]*(</a>)',r'Amazonでも同じ商品を探す',html,flags=_re7.I)
+    if '★' not in html[:2000]:
+        r=_rating7(title,args,kwargs)
+        if r:html='<p>楽天市場評価：★%.2f（%s件）</p>'%(r[0],format(r[1],','))+html
+    return html
+for _nm in ('apply','apply_item'):
+    if _nm in globals():
+        _o=globals()[_nm]
+        globals()[_nm]=(lambda o: lambda title,html,*a,**k: o(title,_prep7(title,html,a,k),*a,**k))(_o)
