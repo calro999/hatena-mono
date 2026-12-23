@@ -1,0 +1,102 @@
+name: dai_fix4_20261224b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    env:
+      HATENA_ID: ${{ secrets.HATENA_ID }}
+      HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+      HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: patch and repair
+        run: |
+          pip install -q requests
+          python3 - <<'PY'
+          import re,os,urllib.request,urllib.parse,html as H,hashlib,base64,datetime,xml.etree.ElementTree as ET,traceback
+          p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read();orig=s
+          s=s.split('# dai_fix2_hbb')[0].rstrip()+'\n'
+          if 'dai_fix4_hbb' not in s:
+              s+='''
+          # dai_fix4_hbb
+          import re as _re4, urllib.parse as _up4, html as _h4
+          def _direct4(u):
+              if isinstance(u,str) and 'hbb.afl.rakuten.co.jp' in u:
+                  q=_up4.parse_qs(_up4.urlparse(_h4.unescape(u)).query);pc=(q.get('pc') or [''])[0]
+                  return pc or u
+              return u
+          def _fix_html4(html):
+              if not isinstance(html,str):return html
+              return _re4.sub(r'src="(https://hbb\.afl\.rakuten\.co\.jp/[^"]+)"',lambda m:'src="'+_direct4(m.group(1))+'"',html)
+          if 'apply' in globals():
+              _a4=apply
+              def apply(title,html,*a,**k):
+                  r=_a4(title,_fix_html4(html),*a,**k)
+                  if isinstance(r,tuple) and len(r)>=2:return (r[0],_fix_html4(r[1]))+r[2:]
+                  return r
+          '''
+          open(p,'w',encoding='utf-8').write(s);print('QG_PATCHED',s!=orig)
+          for a in ('auto_poster.py','hatena_poster.py'):
+              if not os.path.exists(a):continue
+              t=open(a,encoding='utf-8').read();to=t
+              if 'dai_fix4_extract' not in t and 'def extract_rakuten_highres_images' in t:
+                  wrap='''
+          # dai_fix4_extract
+          try:
+              _orig_extract4=extract_rakuten_highres_images
+              def extract_rakuten_highres_images(*a,**k):
+                  import urllib.parse as _up,html as _h
+                  out=[]
+                  for u in (_orig_extract4(*a,**k) or []):
+                      if isinstance(u,str) and 'hbb.afl.rakuten.co.jp' in u:
+                          q=_up.parse_qs(_up.urlparse(_h.unescape(u)).query);u=(q.get('pc') or [u])[0]
+                      if u not in out:out.append(u)
+                  return out
+          except Exception:
+              pass
+          '''
+                  t=t.replace('if __name__',wrap+'\nif __name__',1) if 'if __name__' in t else t+wrap
+                  open(a,'w',encoding='utf-8').write(t);print('AUTO_PATCHED',a,t!=to)
+          import py_compile;py_compile.compile(p,doraise=True);print('COMPILE_OK')
+          def fix_hbb(html):
+              return re.sub(r'src="(https://hbb\.afl\.rakuten\.co\.jp/[^"]+)"',lambda m:'src="'+(urllib.parse.parse_qs(urllib.parse.urlparse(H.unescape(m.group(1))).query).get('pc') or [m.group(1)])[0]+'"',html)
+          try:
+              uid=os.environ['HATENA_ID'].strip();key=os.environ['HATENA_API_KEY'].strip();blog='mono-repo.hatenablog.jp'
+              def headers():
+                  nonce=os.urandom(20);created=datetime.datetime.utcnow().isoformat()+'Z'
+                  digest=base64.b64encode(hashlib.sha1(nonce+created.encode()+key.encode()).digest()).decode()
+                  return {'X-WSSE':'UsernameToken Username="%s", PasswordDigest="%s", Nonce="%s", Created="%s"'%(uid,digest,base64.b64encode(nonce).decode(),created),'Authorization':'WSSE profile="UsernameToken"','Content-Type':'application/xml'}
+              def req(u,method='GET',data=None):
+                  r=urllib.request.Request(u,data=data,method=method,headers=headers())
+                  with urllib.request.urlopen(r,timeout=30) as x:return x.status,x.read().decode('utf-8','ignore')
+              NS={'a':'http://www.w3.org/2005/Atom','app':'http://www.w3.org/2007/app'}
+              ET.register_namespace('',NS['a']);ET.register_namespace('app',NS['app'])
+              url='https://blog.hatena.ne.jp/%s/%s/atom/entry'%(uid,blog);fixed=checked=0
+              for page in range(5):
+                  st,feed=req(url);root=ET.fromstring(feed);entries=root.findall('a:entry',NS);print('FEED',page,st,len(entries))
+                  for e in entries:
+                      checked+=1;c=e.find('a:content',NS)
+                      if c is None or not c.text:continue
+                      new=fix_hbb(c.text)
+                      if new==c.text:continue
+                      edit=[l.get('href') for l in e.findall('a:link',NS) if l.get('rel')=='edit'][0];c.text=new
+                      st2,_=req(edit,'PUT',ET.tostring(e,encoding='utf-8'));fixed+=1;print('FIXED',st2,e.findtext('a:title',default='',namespaces=NS)[:60])
+                  nxt=[l.get('href') for l in root.findall('a:link',NS) if l.get('rel')=='next']
+                  if not nxt:break
+                  url=nxt[0]
+              print('REPAIR checked',checked,'fixed',fixed)
+          except Exception:
+              traceback.print_exc();print('REPAIR_FAILED')
+          PY
+      - name: commit
+        if: always()
+        run: |
+          git config user.name calro999;git config user.email calro999@users.noreply.github.com
+          git add quality_gate_20261217.py auto_poster.py hatena_poster.py 2>/dev/null || git add quality_gate_20261217.py
+          git diff --cached --quiet || git commit -m 'fix: direct distinct images via apply (dai20261224b)';git pull --rebase;git push
