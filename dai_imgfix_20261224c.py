@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 import requests
 U=os.environ.get('HATENA_USER_ID') or os.environ.get('HATENA_ID')
 K=os.environ.get('HATENA_API_KEY')
-B=os.environ.get('HATENA_BLOG_ID') or 'mono-repo.hatenablog.jp'
+B=os.environ.get('HATENA_BLOGI_XD') or 'mono-repo.hatenablog.jp'
 BASE=f'https://blog.hatena.ne.jp/{U}/{B}/atom/entry'
 H={'User-Agent':'Mozilla/5.0'}
 NS={'a':'http://www.w3.org/2005/Atom','app':'http://www.w3.org/2007/app'}
