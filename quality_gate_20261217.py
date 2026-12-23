@@ -703,3 +703,19 @@ for _nm8 in ('apply','apply_item'):
                 return r
             return _f
         globals()[_nm8]=_wrap8(_o8)
+      
+# dai_fix9 sanitize yen price
+_post8_orig=_post8
+def _post8(title,html,args,kwargs):
+    clean=[]
+    for o in args:
+        if isinstance(o,dict):
+            o=dict(o)
+            for kk in ('price','itemPrice','review_count','reviewCount'):
+                if kk in o: o[kk]=_re8.sub(r'[^0-9]','',str(o[kk])) or '0'
+        clean.append(o)
+    try:
+        return _post8_orig(title,html,tuple(clean),kwargs)
+    except Exception as e:
+        print('FIX9_ERR',repr(e))
+        return html
