@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-23",
+  "date": "2026-12-24",
   "counts": {
-    "rakuten_main": 0,
+    "rakuten_main": 1,
     "amazon_search_sub": 0,
-    "yahoo_draft": 4
+    "yahoo_draft": 0
   },
-  "last_post_at": 1798002968.1702428
+  "last_post_at": 1798052818.93552
 }
