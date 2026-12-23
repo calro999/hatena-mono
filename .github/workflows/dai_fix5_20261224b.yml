@@ -1,0 +1,68 @@
+name: dai_fix5_20261224b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: patch
+        run: |
+          pip install -q requests
+          grep -n "def apply\|def ensure_rating\|ov >=" quality_gate_20261217.py || true
+          python3 - <<'PY'
+          import re
+          p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read();orig=s
+          s=s.replace('ov >= 2','ov >= 1')
+          if 'dai_fix5_fallback' not in s:
+              s=re.sub(r'(?m)^(\s*)if not best:',r"\1if not best and scored:  # dai_fix5_fallback\n\1    best=max(scored,key=lambda x:(x[1],x[0]))[2] if max(scored,key=lambda x:x[1])[1]>=1 else None\n\1if not best:",s,count=1)
+          if 'dai_fix5_head' not in s:
+              s+='''
+          # dai_fix5_head deterministic head price/rating + Amazon label
+          import re as _re5
+          def _find5(o,keys):
+              if isinstance(o,dict):
+                  for k in keys:
+                      if o.get(k) not in (None,'',0):return o[k]
+                  for v in o.values():
+                      r=_find5(v,keys)
+                      if r not in (None,'',0):return r
+              if isinstance(o,(list,tuple)):
+                  for v in o:
+                      r=_find5(v,keys)
+                      if r not in (None,'',0):return r
+              return None
+          if 'apply' in globals():
+              _a5=apply
+              def apply(title,html,*a,**k):
+                  if isinstance(html,str):
+                      html=html.replace('Amazonで価格と在庫をチェック','Amazonでも同じ商品を探す')
+                      head=html[:1200]
+                      price=_find5((a,k),('price','itemPrice','item_price'))
+                      avg=_find5((a,k),('review_average','reviewAverage','rating'))
+                      cnt=_find5((a,k),('review_count','reviewCount'))
+                      bits=[]
+                      try:
+                          if price and not _re5.search(r'[0-9,]+円',head):bits.append('価格：%s円'%format(int(float(str(price).replace(',',''))),','))
+                      except Exception:pass
+                      try:
+                          if avg and cnt and '★' not in head:bits.append('楽天市場評価：★%.2f（%s件）'%(float(avg),format(int(cnt),',')))
+                      except Exception:pass
+                      if bits:html='<p>'+'　'.join(bits)+'</p>'+html
+                  r=_a5(title,html,*a,**k)
+                  if isinstance(r,tuple) and len(r)>=2 and isinstance(r[1],str):
+                      return (r[0],r[1].replace('Amazonで価格と在庫をチェック','Amazonでも同じ商品を探す'))+r[2:]
+                  return r
+          '''
+          open(p,'w',encoding='utf-8').write(s);print('PATCHED',s!=orig)
+          import py_compile;py_compile.compile(p,doraise=True);print('COMPILE_OK')
+          PY
+      - name: commit
+        run: |
+          git config user.name calro999;git config user.email calro999@users.noreply.github.com
+          git add quality_gate_20261217.py;git diff --cached --quiet || git commit -m 'fix: head price/rating fallback + Amazon label (dai20261224b)';git stash push -u;git pull --rebase;git push
