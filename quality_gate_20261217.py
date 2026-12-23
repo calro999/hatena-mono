@@ -505,3 +505,36 @@ def _selftest_20261222b():
 if __name__ == '__main__':
     _selftest_20261222b()
     print('dai apply-path selftest ok')
+# dai20261224: タイトル末尾切れ / タイトル・本文商品不一致を不合格にする
+TOPICS_20261224=[('給電・充電',['給電','充電器','モバイルバッテリー','ワイヤレス充電','充電スタンド','電源タップ']),('マッサージ・ケア',['ネックマッサージャー','マッサージャー','マッサージ器','首掛け','首に掛け','肩こり','EMS','リラクゼーション器','温熱']),('シェーバー',['電気シェーバー','シェーバー','髭剃り','ひげ剃り','バリカン']),('音楽・MIDI',['MIDI','シンセサイザー','ギター','エフェクター','演奏']),('掃除',['掃除機','クリーナー','モップ']),('暖房・寝具',['ヒーター','電気毛布','布団']),('調理',['炊飯器','フライパン','ケトル'])]
+def _topics_20261224(s):
+    return {n for n,ws in TOPICS_20261224 if any(w in (s or '') for w in ws)}
+def _product_text_20261224(html,product_name=''):
+    if product_name: return str(product_name)
+    s=str(html or '')
+    m=re.search(r'<p><b>([^<／]+)／参考価格',s) or re.search(r'「([^」]{3,80})」が気にな',plain(s))
+    return _html_lib_20261222.unescape(m.group(1)) if m else plain(s)[:600]
+def title_issues(title,html='',product_name=''):
+    t=(title or '').strip(); out=[]
+    if re.search(r'(?:^|[\s　])[a-z]{1,3}$',t): out.append('タイトル末尾切れ(英字断片):'+t[-14:])
+    if re.search(r'(ミニ|コンパクト|スリム|ポータブル|ワイヤレス|コードレス|軽量|小型|薄型|折りたたみ|充電式)$',t): out.append('タイトル末尾切れ(修飾語で終了):'+t[-14:])
+    tt=_topics_20261224(t); bt=_topics_20261224(_product_text_20261224(html,product_name))
+    if tt and bt and not (tt & bt): out.append('タイトル/本文商品不一致:タイトル='+','.join(sorted(tt))+' 本文='+','.join(sorted(bt)))
+    return out
+_prev_gate_20261224=gate
+def gate(title,html,existing=None,product_name=''):
+    bad=title_issues(title,html,product_name)
+    return bad if bad else _prev_gate_20261224(title,html,existing,product_name)
+_prev_apply_20261224=apply
+def apply(title,html,existing=None,existing_entries=None,today=None):
+    ft,fh,reasons=_prev_apply_20261224(title,html,existing,existing_entries,today)
+    return ft,fh,list(reasons or [])+title_issues(ft,fh)
+def _selftest_20261224():
+    assert title_issues('狭いデスクでもPCと並べて快適に演奏できる薄型MIDIキーボード na','<p>「KORG nanoKEY2 WH MIDIコントローラー」が気になっている</p>')
+    assert title_issues('手のひらサイズでいつでもどこでもスマートに整える軽量ミニ','<p>「TOKAIZ Lite 電気シェーバー メンズ 髭剃り ミニ」が気になっている</p>')
+    assert title_issues('デスク周りの給電の手間が減る','<p>「ネックマッサージャー リラクゼーション器 首掛け EMS 42℃ 温熱」が気になっている</p>')
+    assert not title_issues('狭いデスクでもPCと並べて快適に演奏できる','<p>「KORG nanoKEY2 WH MIDIコントローラー」が気になっている</p>')
+    assert not title_issues('首に掛けるだけでほっと一息、温熱で首肩をじんわりほぐす','<p>「ネックマッサージャー リラクゼーション器 首掛け EMS」が気になっている</p>')
+    assert not title_issues('手のひらサイズでいつでもどこでも身だしなみをスマートに整える','<p>「TOKAIZ Lite 電気シェーバー メンズ 髭剃り ミニ」が気になっている</p>')
+if __name__=='__main__':
+    _selftest_20261224(); print('dai title-gate selftest ok')
