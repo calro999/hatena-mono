@@ -556,3 +556,39 @@ if 'apply' in globals():
         r=_a4(title,_fix_html4(html),*a,**k)
         if isinstance(r,tuple) and len(r)>=2:return (r[0],_fix_html4(r[1]))+r[2:]
         return r
+
+# dai_fix5_head deterministic head price/rating + Amazon label
+import re as _re5
+def _find5(o,keys):
+    if isinstance(o,dict):
+        for k in keys:
+            if o.get(k) not in (None,'',0):return o[k]
+        for v in o.values():
+            r=_find5(v,keys)
+            if r not in (None,'',0):return r
+    if isinstance(o,(list,tuple)):
+        for v in o:
+            r=_find5(v,keys)
+            if r not in (None,'',0):return r
+    return None
+if 'apply' in globals():
+    _a5=apply
+    def apply(title,html,*a,**k):
+        if isinstance(html,str):
+            html=html.replace('Amazonで価格と在庫をチェック','Amazonでも同じ商品を探す')
+            head=html[:1200]
+            price=_find5((a,k),('price','itemPrice','item_price'))
+            avg=_find5((a,k),('review_average','reviewAverage','rating'))
+            cnt=_find5((a,k),('review_count','reviewCount'))
+            bits=[]
+            try:
+                if price and not _re5.search(r'[0-9,]+円',head):bits.append('価格：%s円'%format(int(float(str(price).replace(',',''))),','))
+            except Exception:pass
+            try:
+                if avg and cnt and '★' not in head:bits.append('楽天市場評価：★%.2f（%s件）'%(float(avg),format(int(cnt),',')))
+            except Exception:pass
+            if bits:html='<p>'+'　'.join(bits)+'</p>'+html
+        r=_a5(title,html,*a,**k)
+        if isinstance(r,tuple) and len(r)>=2 and isinstance(r[1],str):
+            return (r[0],r[1].replace('Amazonで価格と在庫をチェック','Amazonでも同じ商品を探す'))+r[2:]
+        return r
