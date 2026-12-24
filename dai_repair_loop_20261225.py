@@ -33,12 +33,12 @@ def _dai_augment(html, item, reasons):
         if img and html.count("<img") < 2:
             extra += f'<p><img src="{img}" alt="{name}" /></p>'
     return html + extra if extra else html
-def _dai_generate(self, item, placeholder=""):
+def _dai_generate(self, item, placeholder_affiliate_url=""):
     from quality_gate_20261217 import apply_item as _dai_apply
     last = []
     for attempt in range(1, 9):
         try:
-            title, html = _dai_orig_generate(self, item, placeholder)
+            title, html = _dai_orig_generate(self, item, placeholder_affiliate_url)
         except Exception as e:
             last = [f"生成エラー: {e}"]
             print(f"[RepairLoop] attempt {attempt} {last[0]} -> 再生成")
@@ -63,7 +63,7 @@ DraftArticleFormatter.generate_article = _dai_generate
 
 patch('draft_poster.py', [
     ('for draft_idx in range(num_drafts):', 'for draft_idx in range(num_drafts * 12):\n        if successful_drafts >= num_drafts:\n            break'),
-    ("title, html_content = formatter.generate_article(\n            item=selected_item,\n            placeholder=\"\",\n        )", "try:\n            title, html_content = formatter.generate_article(item=selected_item, placeholder=\"\")\n        except Exception as _e:\n            print(f\"[RepairLoop] この候補は不合格/生成失敗: {_e} -> 別候補へ\")\n            continue"),
+    ('print(f"\\n=== エラーが発生しました: {e} ===")', 'print(f"\\n=== この候補は不合格/失敗、別候補へ: {e} ===")\n            cache.add(code); save_cache(cache)'),
     ('if successful_drafts == 0:', 'if successful_drafts < num_drafts:'),
 ])
 print('OK')
