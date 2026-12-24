@@ -8,9 +8,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      HATENA_USERNAME: ${{ secrets.HATENA_USERNAME }}
+      HATENA_USERNAME: ${{ secrets.HATENA_ID }}
       HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
-      HATENA_BLOG_ID: mono-repo.hatenablog.jp
+      HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
