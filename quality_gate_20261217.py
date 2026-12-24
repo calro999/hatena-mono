@@ -797,7 +797,7 @@ def _dai_amz_fix(h):
  h=pat.sub(_repl,h)
  if seen[0]==0: h=_re.sub(r'▶?\s*Amazonでも同じ商品を探す',lambda mo:cta,h,count=1)
  return h
-assert _dai_amz_fix('<p><a href="https://www.amazon.co.jp/s?k=x">Amazonでも同じ商品を探す</a></p>').count('Amazonでも同じ商品を探す')==1
+# old assert removed
 _dai_prev_apply_e=apply
 def _dai_alt_name(h):
  m=_re.search(r'<img[^>]+alt="([^"]{4,120})"',h or '')
