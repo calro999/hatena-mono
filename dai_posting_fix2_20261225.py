@@ -1,40 +1,44 @@
 import pathlib
 qp=pathlib.Path('quality_gate_20261217.py'); q=qp.read_text()
-marker='# dai posting fix4 20261225'
+marker='# dai posting fix5 20261225'
 if marker not in q:
-    q+=chr(10)+marker+chr(10)+'''def _dai_filter_reasons_fix4(rs):
+    q+=chr(10)+marker+chr(10)+'''def _dai_add_amz_cta_fix5(h):
     try:
-        return [r for r in rs if 'title_trailing_product_noun' not in str(r) and chr(21830)+chr(21697)+chr(21517) not in str(r)]
+        import re as _re
+        label=chr(9654)+' Amazon'+chr(12391)+chr(12418)+chr(21516)+chr(12376)+chr(21830)+chr(21697)+chr(12434)+chr(25506)+chr(12377)
+        if label in h and '#c0392b' in h:
+            return h
+        m=_re.search(r'href=["\\'](https?://[^"\\']*(?:amazon\\.|amzn\\.)[^"\\']*)',h)
+        if not m:
+            return h
+        return h+'<p><a href="'+m.group(1)+'" target="_blank" rel="nofollow noopener sponsored" style="display:inline-block;background:#c0392b;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">'+label+'</a></p>'
     except Exception:
-        return rs
+        return h
 try:
-    _dai_prev_title_issues_fix4=title_issues
-    def title_issues(*a,**k):
-        return _dai_filter_reasons_fix4(_dai_prev_title_issues_fix4(*a,**k))
-except Exception:
-    pass
-try:
-    _dai_prev_gate_fix4=gate
-    def gate(*a,**k):
-        r=_dai_prev_gate_fix4(*a,**k)
-        return _dai_filter_reasons_fix4(r) if isinstance(r,(list,tuple)) else r
-except Exception:
-    pass
-try:
-    _dai_prev_apply_fix4=apply
+    _dai_prev_apply_fix5=apply
     def apply(*a,**k):
-        t,h,r=_dai_prev_apply_fix4(*a,**k)
-        return t,h,_dai_filter_reasons_fix4(r)
+        t,h,r=_dai_prev_apply_fix5(*a,**k)
+        return t,_dai_add_amz_cta_fix5(h),r
 except Exception:
     pass
 try:
-    _dai_prev_apply_item_fix4=apply_item
+    _dai_prev_apply_item_fix5=apply_item
     def apply_item(*a,**k):
-        t,h,r=_dai_prev_apply_item_fix4(*a,**k)
-        return t,h,_dai_filter_reasons_fix4(r)
+        t,h,r=_dai_prev_apply_item_fix5(*a,**k)
+        return t,_dai_add_amz_cta_fix5(h),r
+except Exception:
+    pass
+try:
+    _dai_prev_fix_html_fix5=fix_html
+    def fix_html(html,*a,**k):
+        try:
+            h=_dai_prev_fix_html_fix5(html,*a,**k)
+        except TypeError:
+            h=_dai_prev_fix_html_fix5(html)
+        return _dai_add_amz_cta_fix5(h)
 except Exception:
     pass
 '''
     qp.write_text(q)
-    print('hatena fix4 patched')
-print('RESULT hatena fix4 ok')
+    print('hatena fix5 patched')
+print('RESULT hatena fix5 ok')
