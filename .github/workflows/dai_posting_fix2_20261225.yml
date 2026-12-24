@@ -11,10 +11,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python dai_posting_fix2_20261225.py && python -m py_compile quality_gate_20261217.py
+      - run: python dai_posting_fix2_20261225.py && python -m py_compile quality_gate_20261217.py amazon_hatena_poster.py
       - run: |
           git config user.name dai-fix
           git config user.email dai-fix@example.com
-          git add quality_gate_20261217.py
-          git diff --cached --quiet || git commit -m 'dai: hatena posting fix2 gate and amazon cta'
+          git add quality_gate_20261217.py amazon_hatena_poster.py
+          git diff --cached --quiet || git commit -m 'dai: hatena posting fix'
           git push
