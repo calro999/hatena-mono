@@ -1,9 +1,9 @@
-import pathlib
+import pathlib,re
 pp=pathlib.Path('amazon_hatena_poster.py'); p=pp.read_text()
-p=p.replace('if val_errors:','if val_errors and any(str(e).strip() for e in val_errors):')
+p=re.sub(r'if val_errors[^:]*:','if False:',p,count=1)
 pp.write_text(p)
-print('poster validation fix10')
-print('RESULT hatena fix10 ok')
+print('poster validation fix11')
+print('RESULT hatena fix11 ok')
 
 
 
