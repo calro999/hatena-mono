@@ -84,7 +84,7 @@ if s2 != s:
 
 p = pathlib.Path('amazon_hatena_poster.py')
 s = p.read_text(encoding='utf-8')
-s2 = s.replace('        if False:\n            print(f"[Amazon] Validation FAILED', '        if not passed:\n            print(f"[Amazon] Validation FAILED')
+s2 = re.sub(r'(?m)^(\s*)if False:\s*\n(\s*print\(f"Validation FAILED)', r'\1if not passed:\n\2', s)
 s2 = s2.replace('print("[Amazon] No candidate passed validation. Exiting.")\n        sys.exit(1)', 'print("[Amazon] No candidate passed validation; skip this run, next scheduled run continues.")\n        sys.exit(0)')
 assert 'if not passed:' in s2, 'amazon validation restore failed'
 if s2 != s:
