@@ -1,0 +1,49 @@
+name: Dai Gate Restore Fix
+on:
+  push:
+    paths: ['dai_gate_restore_fix.py', '.github/workflows/dai_gate_restore_fix.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python dai_gate_restore_fix.py
+      - run: python -m py_compile quality_gate_20261217.py article_generator.py amazon_hatena_poster.py
+      - name: Verify gate restore
+        run: |
+          python - <<'PY'
+          import quality_gate_20261217 as q, pathlib
+          item={'itemName':'布団乾燥機 アイリスオーヤマ カラリエ ダニ対策 コンパクト シングルノズル マット不要'}
+          t=q.fix_title('', item); print('title1', t)
+          assert 'シングルノズル' in t and '人感センサー' not in t and 'ツインノズル' not in t, t
+          t=q.fix_title('ツインノズル・人感センサーの布団乾燥機、布団の湿気とダニをまとめてケアできる理由', ['ツインノズル・人感センサーの布団乾燥機'])
+          print('title2', t); assert '人感センサー' not in t and 'ツインノズル' not in t, t
+          t=q.fix_title('', str({'itemName':'布団乾燥機 シングルノズル','keyword':'人感センサー ツインノズル'}))
+          print('title3', t); assert '人感センサー' not in t and 'ツインノズル' not in t, t
+          html='<p><img src="https://example.com/a.jpg" alt="布団乾燥機 アイリスオーヤマ カラリエ ダニ対策 コンパクト シングルノズル マット不要"></p>' + '<p>布団の湿気とダニのケアについて詳しく説明します。</p>'*80
+          good='シングルノズル・ダニ対策の布団乾燥機、布団の湿気とダニをまとめてケアできる理由'
+          bad='アイリスオーヤマの布団乾燥機、布団の湿気とダニをまとめてケアできる理由'
+          gi=q.title_issues(good, html, item['itemName'], item); print('good issues', gi)
+          assert not any('商品名' in str(r) for r in gi), gi
+          bi=q.title_issues(bad, html, item['itemName'], item); print('bad issues', bi)
+          assert any(('商品名' in str(r) or 'ブランド' in str(r)) for r in bi), bi
+          gr=q.gate_reasons(bad, html, item); print('bad gate_reasons', gr)
+          assert any(('商品名' in str(r) or 'ブランド' in str(r)) for r in gr), gr
+          src=pathlib.Path('amazon_hatena_poster.py').read_text(encoding='utf-8')
+          assert 'if not passed:' in src and 'Validation FAILED' in src
+          assert 'fix_title(t, str(product))' not in pathlib.Path('article_generator.py').read_text(encoding='utf-8')
+          print('gate restore verified')
+          PY
+      - name: Commit fix
+        run: |
+          git config user.name 'dai-fix'
+          git config user.email 'dai-fix@users.noreply.github.com'
+          git add quality_gate_20261217.py article_generator.py amazon_hatena_poster.py
+          git diff --cached --quiet || git commit -m 'dai: restore quality gate, product-name-only title features'
+          git push
