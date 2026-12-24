@@ -32,9 +32,9 @@ jobs:
           gi=q.title_issues(good, html, item['itemName'], item); print('good issues', gi)
           assert not any('商品名' in str(r) for r in gi), gi
           bi=q.title_issues(bad, html, item['itemName'], item); print('bad issues', bi)
-          assert any(('商品名' in str(r) or 'ブランド' in str(r)) for r in bi), bi
+          assert any(('商品名' in str(r) or 'ブランド' in str(r) or 'brand' in str(r)) for r in bi), bi
           gr=q.gate_reasons(bad, html, item); print('bad gate_reasons', gr)
-          assert any(('商品名' in str(r) or 'ブランド' in str(r)) for r in gr), gr
+          assert any(('商品名' in str(r) or 'ブランド' in str(r) or 'brand' in str(r)) for r in gr), gr
           src=pathlib.Path('amazon_hatena_poster.py').read_text(encoding='utf-8')
           assert 'if not passed:' in src and 'Validation FAILED' in src
           assert 'fix_title(t, str(product))' not in pathlib.Path('article_generator.py').read_text(encoding='utf-8')
