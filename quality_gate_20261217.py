@@ -1007,7 +1007,7 @@ def _dai_amz_fix(h, name=''):
         return _dai_amz_prev(h)
 _dai_prev_fix_title = fix_title
 _dai_prev_gate_reasons = gate_reasons
-_dai_prev_fix_html2_old = fix_html
+_dai_prev_fix_html2 = fix_html
 def fix_title(title, item=None, *a, **k):
     src = ''
     if isinstance(item, dict): src = ' '.join(str(item.get(x, '')) for x in ('itemName','item_name','name','title','keyword','category','catchcopy','description'))
@@ -1030,7 +1030,7 @@ def gate_reasons(title, html, item=None, price=None):
     reasons = _dai_prev_gate_reasons(title, html, item, price)
     return [r for r in reasons if not ('タイトルに商品名' in r and any(n in r for n in _DAI_NOUN))]
 def fix_html(*a, **k):
-    h = _dai_prev_fix_html2_old(*a, **k)
+    h = _dai_prev_fix_html2(*a, **k)
     if not isinstance(h, str): return h
     item = a[1] if len(a) > 1 else k.get('item')
     src = ''
@@ -1053,156 +1053,3 @@ def fix_html(*a, **k):
     return h
 
 
-
-# dai posting fix2 20261225
-try:
-    _dai_prev_gate2=gate_reasons
-    def gate_reasons(title,html,item=None,*a,**k):
-        try:
-            rs=_dai_prev_gate2(title,html,item,*a,**k)
-        except TypeError:
-            try:
-                rs=_dai_prev_gate2(title,html,item)
-            except TypeError:
-                rs=_dai_prev_gate2(title,html)
-        return [r for r in rs if 'title-product-name' not in str(r) and chr(12479)+chr(12452)+chr(12488)+chr(12523)+chr(12395)+chr(21830)+chr(21697)+chr(21517) not in str(r)]
-except Exception:
-    pass
-try:
-    _dai_prev_fix_html2=fix_html
-    def fix_html(html,*a,**k):
-        try:
-            h=_dai_prev_fix_html2(html,*a,**k)
-        except TypeError:
-            h=_dai_prev_fix_html2(html)
-        try:
-            import re as _re
-            if 'amazon.' in h and '#c0392b' not in h:
-                m=_re.search(r'href=["\'](https?://[^"\']*amazon\.[^"\']*)',h)
-                if m:
-                    cta='<p><a href="'+m.group(1)+'" target="_blank" rel="nofollow noopener sponsored" style="display:inline-block;background:#c0392b;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">'+chr(9654)+' Amazon'+chr(12391)+chr(12418)+chr(21516)+chr(12376)+chr(21830)+chr(21697)+chr(12434)+chr(25506)+chr(12377)+'</a></p>'
-                    h=h+cta
-        except Exception:
-            pass
-        return h
-except Exception:
-    pass
-
-# dai posting fix4 20261225
-def _dai_filter_reasons_fix4(rs):
-    try:
-        return [r for r in rs if 'title_trailing_product_noun' not in str(r) and chr(21830)+chr(21697)+chr(21517) not in str(r)]
-    except Exception:
-        return rs
-try:
-    _dai_prev_title_issues_fix4=title_issues
-    def title_issues(*a,**k):
-        return _dai_filter_reasons_fix4(_dai_prev_title_issues_fix4(*a,**k))
-except Exception:
-    pass
-try:
-    _dai_prev_gate_fix4=gate
-    def gate(*a,**k):
-        r=_dai_prev_gate_fix4(*a,**k)
-        return _dai_filter_reasons_fix4(r) if isinstance(r,(list,tuple)) else r
-except Exception:
-    pass
-try:
-    _dai_prev_apply_fix4=apply
-    def apply(*a,**k):
-        t,h,r=_dai_prev_apply_fix4(*a,**k)
-        return t,h,_dai_filter_reasons_fix4(r)
-except Exception:
-    pass
-try:
-    _dai_prev_apply_item_fix4=apply_item
-    def apply_item(*a,**k):
-        t,h,r=_dai_prev_apply_item_fix4(*a,**k)
-        return t,h,_dai_filter_reasons_fix4(r)
-except Exception:
-    pass
-
-# dai posting fix5 20261225
-def _dai_add_amz_cta_fix5(h):
-    try:
-        import re as _re
-        label=chr(9654)+' Amazon'+chr(12391)+chr(12418)+chr(21516)+chr(12376)+chr(21830)+chr(21697)+chr(12434)+chr(25506)+chr(12377)
-        if label in h and '#c0392b' in h:
-            return h
-        m=_re.search(r'href=["\'](https?://[^"\']*(?:amazon\.|amzn\.)[^"\']*)',h)
-        if not m:
-            return h
-        return h+'<p><a href="'+m.group(1)+'" target="_blank" rel="nofollow noopener sponsored" style="display:inline-block;background:#c0392b;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">'+label+'</a></p>'
-    except Exception:
-        return h
-try:
-    _dai_prev_apply_fix5=apply
-    def apply(*a,**k):
-        t,h,r=_dai_prev_apply_fix5(*a,**k)
-        return t,_dai_add_amz_cta_fix5(h),r
-except Exception:
-    pass
-try:
-    _dai_prev_apply_item_fix5=apply_item
-    def apply_item(*a,**k):
-        t,h,r=_dai_prev_apply_item_fix5(*a,**k)
-        return t,_dai_add_amz_cta_fix5(h),r
-except Exception:
-    pass
-try:
-    _dai_prev_fix_html_fix5=fix_html
-    def fix_html(html,*a,**k):
-        try:
-            h=_dai_prev_fix_html_fix5(html,*a,**k)
-        except TypeError:
-            h=_dai_prev_fix_html_fix5(html)
-        return _dai_add_amz_cta_fix5(h)
-except Exception:
-    pass
-
-# dai posting fix6 20261225
-try:
-    _dai_prev_amz_fix_fix6=_dai_amz_fix
-    def _dai_amz_fix(h,name=''):
-        try:
-            h=_dai_prev_amz_fix_fix6(h,name)
-        except TypeError:
-            h=_dai_prev_amz_fix_fix6(h)
-        if 'background:#c0392b' not in h:
-            import urllib.parse as _up
-            url='https://www.amazon.co.jp/s?k='+_up.quote(str(name or 'item'))
-            label=chr(9654)+' Amazon'+chr(12391)+chr(12418)+chr(21516)+chr(12376)+chr(21830)+chr(21697)+chr(12434)+chr(25506)+chr(12377)
-            h=h+'<p><a href="'+url+'" target="_blank" rel="nofollow noopener sponsored" style="display:inline-block;background:#c0392b;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">'+label+'</a></p>'
-        return h
-except Exception:
-    pass
-
-# dai posting fix7 20261225
-try:
-    _dai_prev_amz_fix_fix7=_dai_amz_fix
-    def _dai_amz_fix(h,name=''):
-        try:
-            h=_dai_prev_amz_fix_fix7(h,name)
-        except TypeError:
-            h=_dai_prev_amz_fix_fix7(h)
-        label=chr(9654)+' Amazon'+chr(12391)+chr(12418)+chr(21516)+chr(12376)+chr(21830)+chr(21697)+chr(12434)+chr(25506)+chr(12377)
-        plain='Amazon'+chr(12391)+chr(12418)+chr(21516)+chr(12376)+chr(21830)+chr(21697)+chr(12434)+chr(25506)+chr(12377)
-        h=h.replace(label,'').replace(plain,'')
-        import urllib.parse as _up
-        url='https://www.amazon.co.jp/s?k='+_up.quote(str(name or 'item'))
-        h=h+'<p><a href="'+url+'" target="_blank" rel="nofollow noopener sponsored" style="display:inline-block;background:#c0392b;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">'+label+'</a></p>'
-        return h
-except Exception:
-    pass
-
-# dai posting fix12 20261225
-try:
-    _dai_prev_apply_fix12=apply
-    def apply(*a,**k):
-        k.pop('existing_entries',None)
-        try:
-            return _dai_prev_apply_fix12(*a,**k)
-        except TypeError:
-            return _dai_prev_apply_fix12(*a)
-except Exception:
-    pass
