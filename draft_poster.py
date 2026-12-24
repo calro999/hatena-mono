@@ -55,7 +55,9 @@ def main():
     formatter = DraftArticleFormatter()
     successful_drafts = 0
 
-    for draft_idx in range(num_drafts):
+    for draft_idx in range(num_drafts * 12):
+        if successful_drafts >= num_drafts:
+            break
         print(f"\n--- [Draft {draft_idx + 1}/{num_drafts}] Searching Item ---")
         target_item = None
         max_retries = 8
@@ -112,7 +114,7 @@ def main():
         if draft_idx < num_drafts - 1:
             pass  # interval enforced by daily_limit guard (30min+ jitter)
     print(f"\n=== Draft Generation Finished: {successful_drafts}/{num_drafts} drafts created ===")
-    if successful_drafts == 0:
+    if successful_drafts < num_drafts:
         sys.exit(1)
 
 if __name__ == "__main__":
