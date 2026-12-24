@@ -1007,7 +1007,7 @@ def _dai_amz_fix(h, name=''):
         return _dai_amz_prev(h)
 _dai_prev_fix_title = fix_title
 _dai_prev_gate_reasons = gate_reasons
-_dai_prev_fix_html2 = fix_html
+_dai_prev_fix_html2_old = fix_html
 def fix_title(title, item=None, *a, **k):
     src = ''
     if isinstance(item, dict): src = ' '.join(str(item.get(x, '')) for x in ('itemName','item_name','name','title','keyword','category','catchcopy','description'))
@@ -1030,7 +1030,7 @@ def gate_reasons(title, html, item=None, price=None):
     reasons = _dai_prev_gate_reasons(title, html, item, price)
     return [r for r in reasons if not ('タイトルに商品名' in r and any(n in r for n in _DAI_NOUN))]
 def fix_html(*a, **k):
-    h = _dai_prev_fix_html2(*a, **k)
+    h = _dai_prev_fix_html2_old(*a, **k)
     if not isinstance(h, str): return h
     item = a[1] if len(a) > 1 else k.get('item')
     src = ''
