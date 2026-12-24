@@ -1,0 +1,27 @@
+name: dai repair 20261224f
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HATENA_USERNAME: ${{ secrets.HATENA_USERNAME }}
+      HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+      HATENA_BLOG_ID: mono-repo.hatenablog.jp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - run: python dai_run_20261224f.py
+      - name: commit gate patch
+        run: |
+          git config user.name dai20261224f
+          git config user.email dai20261224f@users.noreply.github.com
+          git add quality_gate_20261217.py
+          git diff --cached --quiet || git commit -m 'dai20261224e gate fix'
+          git push
