@@ -5,20 +5,20 @@ _dai_prev_gate_reasons = gate_reasons
 _dai_prev_fix_html2 = fix_html
 def fix_title(title, item=None, *a, **k):
     src = ''
-    if isinstance(item, dict): src = ' '.join(str(item.get(x, '')) for x in ('itemName','item_name','name','title','keyword','category','catchcopy','description'))
+    if isinstance(item, dict): src = str(item.get('itemName') or item.get('name') or item.get('title') or '')
     else: src = str(item or '')
-    cat = _dai_category(src + ' ' + str(title or ''))
-    feats = [f for f in '人感センサー 自動オフ 温度調節 速乾 静音 大容量 省エネ 節電 洗える コードレス 充電式 軽量 コンパクト 折りたたみ 防水 抗菌 消臭 ダニ退治 上部給水 水拭き 自動ゴミ収集 大風量 マイナスイオン タイマー リモコン付き 掛け敷き兼用 保温 吸湿 発熱 UVカット 遮光 耐熱 食洗機対応 個包装 無添加 国産 本革 天然素材'.split() if f in src][:2]
+    cat = _dai_category(src) if src else _dai_category(str(title or ''))
+    feats = [f for f in 'ツインノズル ダニ対策 人感センサー 自動オフ 温度調節 速乾 静音 大容量 省エネ 節電 洗える コードレス 充電式 軽量 コンパクト 折りたたみ 防水 抗菌 消臭 ダニ退治 上部給水 水拭き 自動ゴミ収集 大風量 マイナスイオン タイマー リモコン付き 掛け敷き兼用 保温 吸湿 発熱 UVカット 遮光 耐熱 食洗機対応 個包装 無添加 国産 本革 天然素材'.split() if f in src][:2]
     feat = '・'.join(feats)
     benefit = '日々の暮らしを快適にする'
-    for key, val in [('加湿器','乾燥する部屋の空気をうるおす'),('ヒーター','寒い部屋をすばやく暖める'),('乾燥機','洗濯物の乾きにくさを解消'),('掃除機','毎日の掃除を手早く終わらせる'),('ドライヤー','髪を早く乾かしてつややかに'),('炊飯','ごはんのおいしさを引き出す'),('トースター','朝のパンがもっとおいしくなる'),('ケトル','お湯がすぐ沸いて待ち時間なし'),('扇風機','暑い部屋に心地よい風を'),('枕','首と肩を支えて眠りを整える'),('電気毛布','布団の中をぽかぽかに'),('イヤホン','音楽も通話も快適に'),('充電器','スマホの充電待ちを減らす'),('ラック','散らかりがちな物をすっきり収納'),('収納','部屋をすっきり片付ける'),('チェア','長時間座っても疲れにくい'),('テーブル','作業も食事も快適に'),('デスク','作業スペースを広く使える'),('照明','部屋を明るく心地よく'),('ランプ','手元を明るく照らす'),('バッグ','荷物をすっきり運ぶ'),('リュック','通勤の荷物を楽に背負う'),('傘','急な雨でも濡れにくい'),('スニーカー','長時間歩いても疲れにくい'),('コート','寒い日も暖かく過ごせる'),('パジャマ','眠る時間を心地よく'),('水筒','飲み物の温度をキープ'),('タンブラー','冷たさも温かさも長持ち'),('フライパン','食材がこびりつきにくい'),('包丁','食材をすっと切れる')]:
+    for key, val in [('加湿器','乾燥する部屋の空気をうるおす'),('ヒーター','寒い部屋をすばやく暖める'),('布団乾燥機','布団の湿気とダニをまとめてケアできる'),('乾燥機','洗濯物の乾きにくさを解消'),('掃除機','毎日の掃除を手早く終わらせる'),('ドライヤー','髪を早く乾かしてつややかに'),('炊飯','ごはんのおいしさを引き出す'),('トースター','朝のパンがもっとおいしくなる'),('ケトル','お湯がすぐ沸いて待ち時間なし'),('扇風機','暑い部屋に心地よい風を'),('枕','首と肩を支えて眠りを整える'),('電気毛布','布団の中をぽかぽかに'),('イヤホン','音楽も通話も快適に'),('充電器','スマホの充電待ちを減らす'),('ラック','散らかりがちな物をすっきり収納'),('収納','部屋をすっきり片付ける'),('チェア','長時間座っても疲れにくい'),('テーブル','作業も食事も快適に'),('デスク','作業スペースを広く使える'),('照明','部屋を明るく心地よく'),('ランプ','手元を明るく照らす'),('バッグ','荷物をすっきり運ぶ'),('リュック','通勤の荷物を楽に背負う'),('傘','急な雨でも濡れにくい'),('スニーカー','長時間歩いても疲れにくい'),('コート','寒い日も暖かく過ごせる'),('パジャマ','眠る時間を心地よく'),('水筒','飲み物の温度をキープ'),('タンブラー','冷たさも温かさも長持ち'),('フライパン','食材がこびりつきにくい'),('包丁','食材をすっと切れる')]:
         if key in cat: benefit = val; break
     fc = (feat + 'の' + cat) if feat else cat
-    tmpl = [f'{fc}で{benefit}', f'{benefit}！{fc}', f'{cat}選び、{feat or "機能"}が決め手で{benefit}', f'{fc}、{benefit}理由', f'{benefit}ための{fc}', f'{fc}の{feat or "機能"}に注目、{benefit}']
+    tmpl = [f'{fc}で{benefit}', f'{benefit}！{fc}', f'{cat}選び、{feat or "機能"}が決め手で{benefit}', f'{fc}、{benefit}理由', f'{benefit}ための{fc}']
     import hashlib as _h
     t = tmpl[int(_h.md5((src + cat).encode()).hexdigest()[:6], 16) % len(tmpl)]
     if len(t) < 22: t += '、失敗しない選び方'
-    return t[:38]
+    ok=[x for x in tmpl if 24<=len(x)<=40] or sorted(tmpl,key=len); return ok[len(src)%len(ok)]
 def catch_copy(item=None, *a, **k):
     return fix_title('', item)
 def gate_reasons(title, html, item=None, price=None):
@@ -29,7 +29,7 @@ def fix_html(*a, **k):
     if not isinstance(h, str): return h
     item = a[1] if len(a) > 1 else k.get('item')
     src = ''
-    if isinstance(item, dict): src = ' '.join(str(item.get(x, '')) for x in ('itemName','name','title','keyword'))
+    if isinstance(item, dict): src = str(item.get('itemName') or item.get('name') or item.get('title') or '')
     cat = _dai_category(src + ' ' + _dai_plain(h)[:500])
     if 'Amazon' in h and 'Amazonでも同じ商品を探す' not in h:
         import urllib.parse as _u
