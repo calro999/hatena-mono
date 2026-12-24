@@ -883,3 +883,5 @@ def apply_item(*args,**kwargs):
  return t,h,list(dict.fromkeys(list(r or [])+extra))
 assert _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。タイガーご泡火炊きJPI-S10NKの実力','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
 assert not _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
+
+_plain=globals().get('_plain') or plain
