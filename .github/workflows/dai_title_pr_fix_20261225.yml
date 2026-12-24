@@ -16,9 +16,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests
-      - name: Run title/PR fix
+      - name: Run title/PR fix v3
         env:
-          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_ID: ${{ secrets.HATENA_USERNAME }}
           HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -31,4 +31,3 @@ jobs:
           git add quality_gate_20261217.py quality_rules.py
           git diff --cached --quiet || git commit -m 'dai: gate title bracket/season/abstract + PR after 3 lines'
           git push
-# v2
