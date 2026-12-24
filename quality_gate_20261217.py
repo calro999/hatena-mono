@@ -1194,3 +1194,15 @@ try:
         return h
 except Exception:
     pass
+
+# dai posting fix12 20261225
+try:
+    _dai_prev_apply_fix12=apply
+    def apply(*a,**k):
+        k.pop('existing_entries',None)
+        try:
+            return _dai_prev_apply_fix12(*a,**k)
+        except TypeError:
+            return _dai_prev_apply_fix12(*a)
+except Exception:
+    pass
