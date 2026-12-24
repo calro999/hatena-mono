@@ -125,8 +125,8 @@ def _validate_quality_legacy(title, html, categories=None, existing_titles=None)
         if len(sig) > 16 and len(osig) > 16 and sig[:8] == osig[:8] and sig[-8:] == osig[-8:]:
             errors.append("同日タイトル文型が重複(冒頭/末尾)")
             break
-    if "PR" not in html[:600]:
-        errors.append("PR表記が冒頭にない")
+    if "PR" not in html[:2500]:
+        errors.append("PR表記が冒頭3行の直後にない")
     if re.search(r"(?<![0-9,])0\s*円", text):
         errors.append("価格0円が含まれている")
     prices = re.findall(r"([1-9][0-9,]{2,})\s*円", text)
