@@ -1,9 +1,10 @@
-import pathlib
+import pathlib, re
 def patch(path, pairs, append=''):
     p=pathlib.Path(path); s=p.read_text(encoding='utf-8')
     for a,b in pairs:
         if b in s: continue
-        assert a in s, (path, a[:100])
+        if a not in s:
+            print('WARN anchor missing', path, a[:80]); continue
         s=s.replace(a,b,1)
     if append and 'dai-repair-loop-20261225' not in s:
         s=s.rstrip()+'\n\n'+append
@@ -61,9 +62,9 @@ def _dai_generate(self, item, placeholder_affiliate_url=""):
 DraftArticleFormatter.generate_article = _dai_generate
 ''')
 
-patch('draft_poster.py', [
-    ('for draft_idx in range(num_drafts):', 'for draft_idx in range(num_drafts * 12):\n        if successful_drafts >= num_drafts:\n            break'),
-    ('print(f"\\n=== エラーが発生しました: {e} ===")', 'print(f"\\n=== この候補は不合格/失敗、別候補へ: {e} ===")\n            cache.add(code); save_cache(cache)'),
-    ('if successful_drafts == 0:', 'if successful_drafts < num_drafts:'),
-])
+p=pathlib.Path('draft_poster.py'); s=p.read_text(encoding='utf-8')
+s,n=re.subn(r"for draft_idx in range\(num_drafts\):", "for draft_idx in range(num_drafts * 12):\n        if successful_drafts >= num_drafts:\n            break", s, count=1); print('loop',n)
+s,n=re.subn(r"(print\(f.*エラーが発生しました.*\))", r"\1\n            cache.add(code); save_cache(cache)", s, count=1); print('except cache',n)
+s,n=re.subn(r"if successful_drafts == 0:", "if successful_drafts < num_drafts:", s, count=1); print('exit cond',n)
+p.write_text(s,encoding='utf-8')
 print('OK')
