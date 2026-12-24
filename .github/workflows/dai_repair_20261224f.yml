@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      HATENA_USERNAME: ${{ secrets.HATENA_USER_ID }}
+      HATENA_USERNAME: TM-net
       HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
       HATENA_BLOG_ID: mono-repo.hatenablog.jp
     steps:
