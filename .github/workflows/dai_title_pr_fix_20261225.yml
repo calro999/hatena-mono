@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests
-      - name: Run title/PR fix v4
+      - name: Run title/PR fix v5
         env:
           HATENA_ID: ${{ secrets.HATENA_USERNAME }}
           HATENA_BLOG_ID: mono-repo.hatenablog.jp
