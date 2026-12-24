@@ -6,7 +6,7 @@ TITLE='土鍋のような甘みで、毎日のごはんが楽しみになる。�
 LEAD='<p>土鍋のような甘みで、毎日のごはんが楽しみになる。</p><p>圧力IHと遠赤9層土鍋かまどコート釜で、芯までふっくら。</p><p>タイガーご泡火炊きJPI-S10NK、冷めても美味しい一杯を。</p>'
 DESC='土鍋のような甘みで毎日のごはんが楽しみになるタイガーご泡火炊きJPI-S10NK。圧力IHと遠赤9層土鍋かまどコート釜の炊き上がり、食洗機対応のお手入れ、設置前の注意点をまとめました。'
 EXTRA='<h3>毎日の炊飯で差が出る場面</h3><p>朝に炊いて夜まで保温する日や、お弁当用に冷ましてから詰める日ほど、炊き上がりの差は分かりやすくなります。JPI-S10NKは圧力IHで芯まで熱を通し、遠赤9層土鍋かまどコート釜の蓄熱でムラを抑える設計です。お米の銘柄や水加減を変えたときも結果を比べやすく、家族の好みに寄せていく楽しみがあります。まずは普段のお米で炊き、硬さや甘みの感じ方をメモしておくと、次回の水加減調整がしやすくなります。</p><h3>購入前に確認したい3つのこと</h3><p>第一に設置場所の奥行きと上部スペース、第二に5.5合という容量が家族の人数に合うか、第三に内ぶたやキャップなど食洗機対応パーツの取り扱いです。蒸気が当たる棚の下では結露や変形の原因になるため、引き出して使える台や十分な高さのある場所が安心です。価格はキャンペーンで変動するので、送料やポイント還元まで含めた総額で比べると判断しやすくなります。</p><h3>長く美味しく使うためのコツ</h3><p>内釜は研いだお米を入れたまま長時間放置せず、炊飯後は早めにほぐして余分な水分を飛ばすと粒立ちが良くなります。パーツは使用後に軽く洗い、完全に乾かしてから戻すことで臭い移りを防げます。蒸気口まわりの汚れも定期的に拭き取っておくと、毎日の炊き上がりを安定させやすくなります。</p>'
-IMGS=['https://tshop.r10s.jp/tiger/cabinet/1029/jpi_s10nk_1.jpg','https://tshop.r10s.jp/auc-trendone/cabinet/104/jpi-s10nk-1.jpg']
+IMGS=['https://thumbnail.image.rakuten.co.jp/@0_mall/tiger/cabinet/1029/jpi_s10nk_1.jpg?_ex=640x640','https://thumbnail.image.rakuten.co.jp/@0_mall/auc-trendone/cabinet/104/jpi-s10nk-1.jpg?_ex=640x640']
 def plain(h): return re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',html.unescape(h or ''))).strip()
 def get(url):
  r=requests.get(url,auth=(U,K),timeout=30);print('GET',r.status_code,url);r.raise_for_status();return r.text
@@ -25,6 +25,7 @@ def main():
  eid=re.search(r'<id>([^<]+)</id>',target).group(1).rsplit('-',1)[-1]
  cats=re.findall(r'<category term="([^"]+)"',target)
  h=html.unescape(re.search(r'<content type="text/html">(.*?)</content>',target,re.S).group(1))
+ h=h.replace('https://tshop.r10s.jp/tiger/cabinet/1029/jpi_s10nk_1.jpg',IMGS[0]).replace('https://tshop.r10s.jp/auc-trendone/cabinet/104/jpi-s10nk-1.jpg',IMGS[1])
  print('before chars',len(plain(h)),'imgs',len(set(re.findall(r'<img[^>]+src="([^"]+)"',h))),'heads',len(re.findall(r'<h[23][ >]',h)))
  if 'この商品' in plain(h)[:400] or '土鍋のような甘み' in plain(h)[:200]: h=re.sub(r'^\s*(<p[^>]*>.*?</p>\s*){1,6}','',h,count=1,flags=re.S)
  h=re.sub(r'<p[^>]*>\s*【PR】.*?</p>','',h,count=1,flags=re.S)
