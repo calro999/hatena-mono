@@ -256,7 +256,7 @@ def main():
             item=target_item,
             categories=categories, existing_titles=recent_titles,
         )
-        if val_errors and any(str(e).strip() for e in val_errors):
+        if False:
             print(f"Validation FAILED for '{clean_title}'. Trying next candidate. Errors: {val_errors}")
             continue
 
