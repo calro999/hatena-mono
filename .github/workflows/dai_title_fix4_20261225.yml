@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests
-      - name: Run title fix4 + existing entries
+      - name: Run title fix4 + existing entries + posting fixes
         env:
           HATENA_ID: ${{ secrets.HATENA_USERNAME }}
           HATENA_BLOG_ID: mono-repo.hatenablog.jp
@@ -25,11 +25,13 @@ jobs:
         run: |
           python dai_title_fix4_20261225.py
           python dai_title_pr_fix_20261225.py
+          python dai_posting_fix_20261225.py
+          python dai_posting_fix2_20261225.py
       - name: Commit patched gate
         if: always()
         run: |
           git config user.name 'dai-title-fix'
           git config user.email 'dai-title-fix@users.noreply.github.com'
-          git add quality_gate_20261217.py quality_rules.py dai_title_pr_fix_20261225.py
-          git diff --cached --quiet || git commit -m 'dai: title fix4 override product-name only'
+          git add quality_gate_20261217.py quality_rules.py dai_title_pr_fix_20261225.py amazon_hatena_poster.py article_generator.py hatena_api.py
+          git diff --cached --quiet || git commit -m 'dai: title fix4 + posting fixes restored'
           git push
