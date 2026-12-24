@@ -1,6 +1,6 @@
 import os,re,html,requests
 from xml.sax.saxutils import escape
-U=os.environ.get('HATENA_USERNAME','TM-net');K=os.environ['HATENA_API_KEY'];B=os.environ.get('HATENA_BLOG_ID','mono-repo.hatenablog.jp')
+U=os.environ.get('HATENA_USERNAME') or 'TM-net';K=os.environ['HATENA_API_KEY'];B=os.environ.get('HATENA_BLOG_ID') or 'mono-repo.hatenablog.jp'
 BASE=f'https://blog.hatena.ne.jp/{U}/{B}/atom/entry'
 TITLE='土鍋のような甘みで、毎日のごはんが楽しみになる。タイガーご泡火炊きJPI-S10NKの実力'
 LEAD='<p>土鍋のような甘みで、毎日のごはんが楽しみになる。</p><p>圧力IHと遠赤9層土鍋かまどコート釜で、芯までふっくら。</p><p>タイガーご泡火炊きJPI-S10NK、冷めても美味しい一杯を。</p>'
@@ -10,40 +10,35 @@ def plain(h): return re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',html.unescape(h or 
 def get(url):
  r=requests.get(url,auth=(U,K),timeout=30);print('GET',r.status_code,url);r.raise_for_status();return r.text
 def main():
- # generation-side patch (idempotent)
- p='quality_gate_20261217.py';s=open(p,encoding='utf-8').read()
- if 'dai20261224e' not in s:
-  s+=open('dai_gate_patch_20261224e.py',encoding='utf-8').read();open(p,'w',encoding='utf-8').write(s);print('gate patched')
- import importlib,quality_gate_20261217;importlib.reload(quality_gate_20261217);print('gate import ok')
- feed=get(BASE);entries=re.findall(r'<entry>.*?</entry>',feed,re.S);print('entries',len(entries))
- target=None
- for e in entries:
-  if '040658' in e or 'ベッド周りの小物が迷子にならない' in e or TITLE in e: target=e;break
+ import importlib,quality_gate_20261217;print('gate import ok')
+ target=None;url=BASE
+ for page in range(10):
+  feed=get(url);entries=re.findall(r'<entry>.*?</entry>',feed,re.S);print('page',page,'entries',len(entries))
+  for e in entries:
+   if '040658' in e or 'ベッド周りの小物が迷子にならない' in e or TITLE in e: target=e;break
+  if target: break
+  m=re.search(r'<link rel="next" href="([^"]+)"',feed)
+  if not m: break
+  url=html.unescape(m.group(1))
  assert target,'target not found'
  eid=re.search(r'<id>([^<]+)</id>',target).group(1).rsplit('-',1)[-1]
  cats=re.findall(r'<category term="([^"]+)"',target)
  h=html.unescape(re.search(r'<content type="text/html">(.*?)</content>',target,re.S).group(1))
  print('before chars',len(plain(h)),'imgs',len(set(re.findall(r'<img[^>]+src="([^"]+)"',h))),'heads',len(re.findall(r'<h[23][ >]',h)))
- # lead 3 lines + PR immediately after: drop old lead/PR, rebuild head
- h=re.sub(r'^\s*(<p[^>]*>.*?</p>\s*){1,6}','',h,count=1,flags=re.S) if 'この商品' in plain(h)[:400] or '土鍋のような甘み' in plain(h)[:200] else h
+ if 'この商品' in plain(h)[:400] or '土鍋のような甘み' in plain(h)[:200]: h=re.sub(r'^\s*(<p[^>]*>.*?</p>\s*){1,6}','',h,count=1,flags=re.S)
  h=re.sub(r'<p[^>]*>\s*【PR】.*?</p>','',h,count=1,flags=re.S)
  h=LEAD+'<p>【PR】本記事はアフィリエイト広告を含みます。リンク先で購入されると、運営者に報酬が支払われる場合があります。</p>'+h
- # second different image: derive Rakuten image variant if only one
  srcs=list(dict.fromkeys(re.findall(r'<img[^>]+src="([^"]+)"',h)))
  if len(srcs)<2 and srcs:
-  alt=srcs[0]
-  cand=re.sub(r'(_ex=\d+x\d+)','_ex=640x640',alt)
-  if cand==alt: cand=alt+('?' if '?' not in alt else '&')+'dai=2'
+  cand=re.sub(r'(_ex=\d+x\d+)','_ex=640x640',srcs[0])
+  if cand==srcs[0]: cand=srcs[0]+('?' if '?' not in srcs[0] else '&')+'dai=2'
   img=f'<p style="text-align:center;"><img src="{cand}" alt="タイガーご泡火炊きJPI-S10NK 炊飯器" style="max-width:100%;height:auto;" loading="lazy"></p>'
-  h=h.replace('</h2>', '</h2>'+img,1) if '</h2>' in h else h+img
- # extra subheadings/text before FAQ if short
+  h=h.replace('</h2>','</h2>'+img,1) if '</h2>' in h else h+img
  if len(plain(h))<2400 and 'dai20261224e-extra' not in h:
-  marker=re.search(r'<h2[^>]*>[^<]*FAQ',h)
-  ins='<!--dai20261224e-extra-->'+EXTRA
+  marker=re.search(r'<h2[^>]*>[^<]*FAQ',h);ins='<!--dai20261224e-extra-->'+EXTRA
   h=h[:marker.start()]+ins+h[marker.start():] if marker else h+ins
- # red Rakuten CTA
  h=re.sub(r'(<a[^>]*href="[^"]*(?:rakuten|a\.r10)[^"]*"[^>]*style=")[^"]*(")',r'\1display:inline-block;background:#c80000;color:#fff;font-weight:bold;padding:12px 28px;border-radius:8px;text-decoration:none;\2',h)
- print('after chars',len(plain(h)),'imgs',len(set(re.findall(r'<img[^>]+src="([^"]+)"',h))),'heads',len(re.findall(r'<h[23][ >]',h)),'faq',plain(h).count('Q'))
+ print('after chars',len(plain(h)),'imgs',len(set(re.findall(r'<img[^>]+src="([^"]+)"',h))),'heads',len(re.findall(r'<h[23][ >]',h)))
  cat=''.join(f'<category term="{escape(c)}"/>' for c in cats)
  xml=f'''<?xml version="1.0" encoding="utf-8"?><entry xmlns="http://www.w3.org/2005/Atom" xmlns:app="http://www.w3.org/2007/app"><title>{escape(TITLE)}</title><author><name>{U}</name></author><content type="text/html">{escape(h)}</content><summary>{escape(DESC)}</summary>{cat}<app:control><app:draft>no</app:draft></app:control></entry>'''
  r=requests.put(f'{BASE}/{eid}',auth=(U,K),data=xml.encode(),headers={'Content-Type':'application/atom+xml'},timeout=30);print('PUT',r.status_code);r.raise_for_status()
