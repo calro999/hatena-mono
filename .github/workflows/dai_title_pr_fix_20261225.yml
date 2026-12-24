@@ -16,10 +16,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests
-      - name: Run title/PR fix v3
+      - name: Run title/PR fix v4
         env:
           HATENA_ID: ${{ secrets.HATENA_USERNAME }}
-          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          HATENA_BLOG_ID: mono-repo.hatenablog.jp
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python dai_title_pr_fix_20261225.py
