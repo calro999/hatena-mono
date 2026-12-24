@@ -820,3 +820,66 @@ def apply(title,html,existing=None,item=None):
  if len(_re.findall(r'<h[23][ >]',h))<8: reasons.append('dai20261224e:小見出し不足')
  if 'この商品' in body[:400]: reasons.append('dai20261224e:冒頭が汎用表現')
  return t,h,reasons
+  
+# dai20261224g: タイトル基準は商品独自キャッチのみ。商品名/ブランド/型番入りは不合格。
+_DAI_BRANDS_20261224G=['タイガー','象印','パナソニック','シャープ','日立','三菱','東芝','ソニー','アイリスオーヤマ','山善','ニトリ','無印良品','ダイソン','バルミューダ','アラジン','レコルト','BRUNO','ドウシシャ','ツインバード','コイズミ','テスコム','フィリップス','ブラウン','オムロン','タニタ','Anker','Apple','Amazon','楽天','Yahoo']
+_DAI_GENERIC_20261224G={'炊飯器','圧力','電気','家庭用','業務用','ジャー炊飯器','圧力IHジャー炊飯器','圧力IH','IH炊飯器','新品','送料無料','公式','限定','セット','タイプ','モデル','シリーズ','カラー','サイズ','ホワイト','ブラック','レッド','ブルー','グレー','ベージュ'}
+def _dai_norm_20261224g(s):
+ return re.sub(r'[^0-9a-zぁ-んァ-ヶ一-龠]','',str(s or '').lower())
+def _dai_product_sources_20261224g(html='',product_name='',extra=None):
+ src=[]
+ if product_name:
+  src.append(str(product_name))
+ for v in (extra or []):
+  if isinstance(v,dict):
+   for k in ('itemName','product_name','name','title','brand','maker'):
+    if v.get(k):
+     src.append(str(v.get(k)))
+ h=str(html or '')
+ for pat in (r'alt=[\"\']([^\"\']{3,120})[\"\']',r'<p><b>(.+?)／参考価格',r'「([^」]{3,120})」が気になっている',r'<b>([^<]{3,120})</b>\\s*／\\s*参考価格'):
+  m=re.search(pat,h)
+  if m:
+   src.append(re.sub(r'<[^>]+>',' ',m.group(1)))
+ return src
+def _dai_title_name_issues_20261224g(title,html='',product_name='',extra=None):
+ t=str(title or '');issues=[]
+ if re.search(r'(?<![A-Za-z0-9])[A-Za-z]{1,6}(?:[-_][A-Za-z0-9]{1,8})+(?![A-Za-z0-9])|(?<![A-Za-z0-9])[A-Za-z]{1,6}[0-9]{2,}[A-Za-z0-9]*(?![A-Za-z0-9])',t):
+  issues.append('dai20261224g:タイトルに型番（キャッチのみにすること）')
+ for b in _DAI_BRANDS_20261224G:
+  if b.lower() in t.lower():
+   issues.append('dai20261224g:タイトルにブランド名:'+b)
+   break
+ nt=_dai_norm_20261224g(t)
+ for src in _dai_product_sources_20261224g(html,product_name,extra):
+  for frag in re.split(r'[^0-9A-Za-zぁ-んァ-ヶ一-龠]+',src):
+   nf=_dai_norm_20261224g(frag)
+   if len(nf)>=3 and frag not in _DAI_GENERIC_20261224G and nf in nt and not re.fullmatch(r'[a-z0-9\-_]+',frag):
+    issues.append('dai20261224g:タイトルに商品名:'+frag)
+    return list(dict.fromkeys(issues))
+ return list(dict.fromkeys(issues))
+_prev_title_issues_dai20261224g=title_issues
+def title_issues(title,html='',product_name='',*args,**kwargs):
+ extra=list(args)+list(kwargs.values())
+ try:
+  prev=list(_prev_title_issues_dai20261224g(title,html,product_name))
+ except TypeError:
+  prev=list(_prev_title_issues_dai20261224g(title,html))
+ return list(dict.fromkeys(prev+_dai_title_name_issues_20261224g(title,html,product_name,extra)))
+_prev_gate_dai20261224g=gate
+def gate(title,html='',existing=None,product_name='',*args,**kwargs):
+ bad=_dai_title_name_issues_20261224g(title,html,product_name,list(args)+list(kwargs.values()))
+ if bad:
+  return bad
+ return _prev_gate_dai20261224g(title,html,existing,product_name,*args,**kwargs)
+_prev_apply_dai20261224g=apply
+def apply(*args,**kwargs):
+ t,h,r=_prev_apply_dai20261224g(*args,**kwargs)
+ extra=_dai_title_name_issues_20261224g(t,h,'',list(args)+list(kwargs.values()))
+ return t,h,list(dict.fromkeys(list(r or [])+extra))
+_prev_apply_item_dai20261224g=apply_item
+def apply_item(*args,**kwargs):
+ t,h,r=_prev_apply_item_dai20261224g(*args,**kwargs)
+ extra=_dai_title_name_issues_20261224g(t,h,'',list(args)+list(kwargs.values()))
+ return t,h,list(dict.fromkeys(list(r or [])+extra))
+assert _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。タイガーご泡火炊きJPI-S10NKの実力','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
+assert not _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
