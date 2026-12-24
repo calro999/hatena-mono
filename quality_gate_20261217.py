@@ -999,4 +999,10 @@ def _dai_title_bad(t):
     if _dai_re.search(r'(したい|憧れる|気になる|苦手|不安|やわらげたい|楽しみになる|整えたい|見直したい|続けたい|変えたい)(。|！|？)?$', s): b.append('abstract_ending')
     if s.count('、') >= 2 and not any(n in s.split('、')[0] for n in _DAI_NOUN): b.append('abstract_lead')
     return b
+_dai_amz_prev = globals().get('_dai_amz_fix')
+def _dai_amz_fix(h, name=''):
+    try:
+        return _dai_amz_prev(h, name)
+    except TypeError:
+        return _dai_amz_prev(h)
 
