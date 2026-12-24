@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install requests
-      - name: Run title/PR fix v7
+      - name: Run title/PR fix v8
         env:
           HATENA_ID: ${{ secrets.HATENA_USERNAME }}
           HATENA_BLOG_ID: mono-repo.hatenablog.jp
@@ -29,5 +29,5 @@ jobs:
           git config user.name 'dai-title-fix'
           git config user.email 'dai-title-fix@users.noreply.github.com'
           git add quality_gate_20261217.py quality_rules.py
-          git diff --cached --quiet || git commit -m 'dai: gate title bracket/season/abstract + PR after 3 lines'
+          git diff --cached --quiet || git commit -m 'dai: gate title/PR + amz fix'
           git push
