@@ -1280,3 +1280,28 @@ for _n in ['バッテリー','イヤホン','ベスト','マッサージ器','�
     if _n not in _DAI_NOUN: _DAI_NOUN.append(_n)
     if _n not in NOUN: NOUN.append(_n)
 print('DAI_NOUN sample',_DAI_NOUN[:20])
+
+# dai20261226gatefix Amazon CTA color: ff9900/d32f2f -> c0392b in final output
+def _dai_gf_color(h):
+    h = re.sub(r"#ff9900", "#c0392b", h, flags=re.I)
+    h = re.sub(r"#d32f2f", "#c0392b", h, flags=re.I)
+    return h
+try:
+    _DAI_GF_PREV_APPLY_ITEM = apply_item
+    def apply_item(*a, **k):
+        res = _DAI_GF_PREV_APPLY_ITEM(*a, **k)
+        if isinstance(res, tuple) and len(res) >= 2 and isinstance(res[1], str):
+            res = (res[0], _dai_gf_color(res[1])) + res[2:]
+        return res
+except Exception:
+    pass
+try:
+    _DAI_GF_PREV_APPLY = apply
+    def apply(*a, **k):
+        res = _DAI_GF_PREV_APPLY(*a, **k)
+        if isinstance(res, tuple) and len(res) >= 2 and isinstance(res[1], str):
+            res = (res[0], _dai_gf_color(res[1])) + res[2:]
+        return res
+except Exception:
+    pass
+
