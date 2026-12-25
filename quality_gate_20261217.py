@@ -1261,5 +1261,10 @@ def check(*a,**k):
     iss=list(_D26B_PC(*a,**k)); t=a[0] if a else ''; h=a[1] if len(a)>1 else ''
     return [i for i in iss if not ('title_abstract_no_category' in str(i) and any(n in (t or '') for n in _D26_NOUN)) and not ('使い勝手' in str(i) and '使い勝手' not in (t or ''))]
 # dai20261226c
-for _n in ['モバイルバッテリー','電熱ベスト','ワイヤレスイヤホン','マッサージガン','ガジェット','バッテリー','イヤホン']:
+for _n in ['ガジェット','バッテリー','イヤホン']:
     if _n not in _D26_NOUN: _D26_NOUN.append(_n)
+# dai20261226d short category
+_D26D_PC=_d26b_cat
+def _d26b_cat(t,h,item=None):
+    c=_D26D_PC(t,h,item)
+    return {'モバイルバッテリー':'バッテリー','ワイヤレスイヤホン':'イヤホン','マッサージガン':'マッサージ器','電熱ベスト':'ベスト'}.get(c,c)
