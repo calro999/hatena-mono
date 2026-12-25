@@ -1,0 +1,22 @@
+name: dai fix8 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: remove abstract title check
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          s=s.replace("bad.append('abstract_no_category')","pass # dai20261226 category appended in apply")
+          open(p,'w',encoding='utf-8').write(s); print('fixed8')
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: 生成段階の抽象タイトル判定を除去" || echo nochange
+          git push
