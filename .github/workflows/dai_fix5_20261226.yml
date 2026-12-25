@@ -1,0 +1,24 @@
+name: dai fix5 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: short category names
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          s=s.replace("'モバイルバッテリー','電熱ベスト','ワイヤレスイヤホン','マッサージガン','ガジェット'","'ガジェット'")
+          if 'dai20261226d' not in s:
+              s=s.rstrip()+"\n# dai20261226d short category\n_D26D_PC=_d26b_cat\ndef _d26b_cat(t,h,item=None):\n    c=_D26D_PC(t,h,item)\n    return {'モバイルバッテリー':'バッテリー','ワイヤレスイヤホン':'イヤホン','マッサージガン':'マッサージ器','電熱ベスト':'ベスト'}.get(c,c)\n"
+          open(p,'w',encoding='utf-8').write(s); print('fixed5')
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: カテゴリ名を短形に統一" || echo nochange
+          git push
