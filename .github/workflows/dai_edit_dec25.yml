@@ -1,0 +1,69 @@
+name: dai edit dec25
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HATENA_ID: ${{ secrets.HATENA_ID }}
+      HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+      HATENA_BLOG_DOMAIN: ${{ secrets.HATENA_BLOG_DOMAIN }}
+      HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: edit Dec25 articles
+        run: |
+          cat > /tmp/e.py <<'PY'
+          import os,sys,hashlib,base64,datetime,xml.etree.ElementTree as ET,requests
+          sys.path.insert(0,'.')
+          import quality_gate_20261217 as qg
+          hid=os.environ.get('HATENA_ID'); blog=os.environ.get('HATENA_BLOG_DOMAIN') or os.environ.get('HATENA_BLOG_ID'); key=os.environ.get('HATENA_API_KEY')
+          print('ENV lens',len(hid or ''),len(blog or ''),len(key or ''),'blog',blog)
+          def wsse():
+              nonce=os.urandom(16); created=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+              dig=hashlib.sha1(nonce+created.encode()+key.encode()).digest()
+              return {'X-WSSE':'UsernameToken Username="%s", PasswordDigest="%s", Nonce="%s", Created="%s"'%(hid,base64.b64encode(dig).decode(),base64.b64encode(nonce).decode(),created),'Content-Type':'application/atom+xml; charset=utf-8'}
+          NS={'a':'http://www.w3.org/2005/Atom','app':'http://www.w3.org/2007/app'}
+          ET.register_namespace('',NS['a']); ET.register_namespace('app',NS['app'])
+          url='https://blog.hatena.ne.jp/%s/%s/atom/entry'%(hid,blog); seen=edited=0; results=[]
+          for page in range(8):
+              r=requests.get(url,headers=wsse(),timeout=30); print('GET',r.status_code)
+              if r.status_code!=200: print(r.text[:500]); break
+              root=ET.fromstring(r.content); entries=root.findall('a:entry',NS)
+              print('page',page,'entries',len(entries))
+              if not entries: break
+              for e in entries:
+                  pub=e.findtext('a:published',default='',namespaces=NS) or ''
+                  try: dt=datetime.datetime.fromisoformat(pub.replace('Z','+00:00')).astimezone(datetime.timezone(datetime.timedelta(hours=9)))
+                  except Exception: continue
+                  if dt.date()!=datetime.date(2026,12,25): continue
+                  seen+=1; title=e.findtext('a:title',default='',namespaces=NS); content=e.findtext('a:content',default='',namespaces=NS)
+                  draft=e.findtext('app:control/app:draft',default='no',namespaces=NS); alt=''
+                  for l in e.findall('a:link',NS):
+                      if l.get('rel')=='alternate': alt=l.get('href')
+                  nt,nh=qg.apply(title,content,[],None)[:2]
+                  print('DEC25',draft,dt.isoformat(),title,'=>',nt,alt,'changed',nt!=title or nh!=content)
+                  results.append((draft,alt,nt))
+                  if nt!=title or nh!=content:
+                      e.find('a:title',NS).text=nt; e.find('a:content',NS).text=nh; edit=''
+                      for l in e.findall('a:link',NS):
+                          if l.get('rel')=='edit': edit=l.get('href')
+                      pr=requests.put(edit,data=ET.tostring(e,encoding='utf-8',xml_declaration=True),headers=wsse(),timeout=30); print('PUT',pr.status_code)
+                      if pr.status_code in (200,201): edited+=1
+                      else: print(pr.text[:800])
+              nxt=''
+              for l in root.findall('a:link',NS):
+                  if l.get('rel')=='next': nxt=l.get('href')
+              if not nxt: break
+              url=nxt
+          print('DEC25_TOTAL',seen,'EDITED',edited)
+          for d,u,t in results: print('RESULT',d,u,t)
+          PY
+          python /tmp/e.py
