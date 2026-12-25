@@ -912,7 +912,7 @@ def _dai_build_title(item, seed=''):
     src = src + ' ' + str(seed or ''); cat = _dai_category(src)
     feats = [f for f in _DAI_FEATURE if f in src][:2]
     feat = '・'.join(feats) if feats else '使いやすさにこだわった'
-    tmpl = ['{f}の{c}、毎日の使い心地がぐっと変わる理由', '選んでよかった！{f}の{c}で暮らしが整う', '{c}はここで差がつく、{f}の魅力に注目', '面倒が減る！{f}の{c}が頼れるワケ', '{f}の{c}、使って実感する便利さとは', '毎日の負担を軽くする{f}の{c}の実力']
+    tmpl = ['{f}の{c}、毎日の使い心地がぐっと変わる理由', '選んでよかった！{f}の{c}で暮らしが整う', '{c}はここで差がつく、{f}の実力に注目', '面倒が減る！{f}の{c}が頼れるワケ', '{f}の{c}、使って実感する便利さとは', '毎日の負担を軽くする{f}の{c}の実力']
     i = int(_dai_hash.md5((src + cat).encode()).hexdigest()[:6], 16) % len(tmpl)
     return tmpl[i].format(f=feat, c=cat)[:42]
 def _dai_move_pr(h, force=False):
@@ -1235,7 +1235,7 @@ def _d26b_title(t,h,item=None,existing=None):
     seed+=' '+re.sub(r'<[^>]+>',' ',h or '')[:400]
     feats=['液晶画面付き','ノイズキャンセリング','完全ワイヤレス','大容量','充電式','コードレス','折りたたみ','コンパクト','軽量','静音','防水','保温','保冷','自動','電動','ワイヤレス','高画質','省スペース','多機能','便利な機能']
     feat=next((f for f in feats if f in seed),'便利な機能')
-    cands=[feat+'で毎日が変わる！'+cat+'の魅力に注目',cat+'の魅力は'+feat+'、毎日がもっと楽しくなる',feat+'が光る'+cat+'で朝の支度にゆとりを',cat+'で毎日が変わる、'+feat+'の魅力と実力']
+    cands=[feat+'で毎日が変わる！'+cat+'の実力に注目',cat+'の実力は'+feat+'、毎日がもっと楽しくなる',feat+'が光る'+cat+'で朝の支度にゆとりを',cat+'で毎日が変わる、'+feat+'の実力と機能']
     ex=set(existing or [])
     for c in cands:
         if 24<=len(c)<=40 and c not in ex: return c
