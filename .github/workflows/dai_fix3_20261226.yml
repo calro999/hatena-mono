@@ -1,0 +1,27 @@
+name: dai fix3 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fix banned title words
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          s=s.replace('の魅力に注目','の実力に注目').replace('の魅力は','の実力は').replace('の魅力と実力','の実力と機能')
+          open(p,'w',encoding='utf-8').write(s); print('fixed')
+          import sys; sys.path.insert(0,'.')
+          import quality_gate_20261217 as qg
+          item={'itemName':'モバイルバッテリー 大容量 充電式'}
+          t,h=qg.apply('の魅力と使い勝手',"<p>外出先でも安心です。</p><p>大容量で頼れる実力があります。</p><p>価格も注目です。</p><p><img src='https://example.com/a.jpg'></p>",[],item)[:2]
+          print(len(t),t); assert 'の魅力' not in t and '使い勝手' not in t and 'モバイルバッテリー' in t
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: タイトル禁止表現の魅力を除去" || echo nochange
+          git push
