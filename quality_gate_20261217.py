@@ -422,7 +422,7 @@ def _dai_lead_cta_20261222(html_text, item=None):
             label = '▶ 公式サイトで詳しく見る'
         else:
             label = text if text.startswith('▶') else '▶ ' + text
-        style = ('display:inline-block;background:#d32f2f;color:#ffffff;padding:14px 30px;'
+        style = ('display:inline-block;background:#c0392b;color:#ffffff;padding:14px 30px;'
                  'border-radius:999px;font-weight:bold;font-size:16px;text-decoration:none;'
                  'box-shadow:0 3px 8px rgba(211,47,47,0.35);line-height:1.4;')
         btn = '<a href="%s" target="_blank" rel="nofollow sponsored noopener" style="%s">%s</a>' % (href, style, _html_lib_20261222.escape(label))
@@ -467,7 +467,7 @@ def _selftest_20261222():
     assert out.count('【PR】') == 1, out
     assert len(head) >= 120, head
     assert out.index('テスト商品') < out.index('【PR】') < out.index('本文です'), out
-    assert 'background:#d32f2f' in out and 'linear-gradient' not in out, out
+    assert 'background:#c0392b' in out and 'linear-gradient' not in out, out
     assert 'Amazonで価格と在庫をチェック' in out, out
 
 if __name__ == '__main__':
@@ -500,7 +500,7 @@ def _selftest_20261222b():
     assert twice.count('買ってから後悔したくない') == 1, twice
     assert twice.count('【PR】') == 1, twice
     assert twice.index('テスト商品') < twice.index('【PR】') < twice.index('参考価格'), twice
-    assert 'background:#d32f2f' in twice and '楽天市場で価格と在庫をチェック' in twice, twice
+    assert 'background:#c0392b' in twice and '楽天市場で価格と在庫をチェック' in twice, twice
 
 if __name__ == '__main__':
     _selftest_20261222b()
@@ -1164,14 +1164,14 @@ def _d26_san(h,cat):
     h=h or ''
     reps=[('購入前に確認すべきことは何ですか',cat+'は置き場所とサイズをどう確認しますか'),('購入前に確認すべきポイント',cat+'のサイズと置き場所の確認ポイント'),('購入前に確認すべき','注文前に見ておきたい'),('失敗しない選び方','失敗しない確認ポイント'),('の選び方','の確認ポイント'),('選び方','確認ポイント'),('使ってみました','仕様を確認しました'),('使ってみた','仕様を確認した'),('実際に使って','仕様を見ると'),('試してみました','仕様を確認しました'),('試してみた','仕様を確認した')]
     for a,b in reps: h=h.replace(a,b)
-    h=re.sub(r'background\s*:\s*#(?:ff9900|f90|ff6600|f60|ff8c00|ffa500)','background:#d32f2f',h,flags=re.I)
+    h=re.sub(r'background\s*:\s*#(?:ff9900|f90|ff6600|f60|ff8c00|ffa500)','background:#c0392b',h,flags=re.I)
     def am(m):
-        op=re.sub(r'background\s*:\s*#[0-9a-fA-F]{3,6}','background:#d32f2f',m.group(1))
-        if 'background' not in op: op=op[:-1]+' style="background:#d32f2f;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">'
+        op=re.sub(r'background\s*:\s*#[0-9a-fA-F]{3,6}','background:#c0392b',m.group(1))
+        if 'background' not in op: op=op[:-1]+' style="background:#c0392b;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">'
         return op+'Amazonでも同じ商品を探す</a>'
     h=re.sub(r'(<a[^>]*href="[^"]*amazon[^"]*"[^>]*>).*?</a>',am,h,flags=re.I|re.S)
     def cta(m):
-        return re.sub(r'background\s*:\s*#[0-9a-fA-F]{3,6}','background:#d32f2f',m.group(1))+m.group(2)+'</a>'
+        return re.sub(r'background\s*:\s*#[0-9a-fA-F]{3,6}','background:#c0392b',m.group(1))+m.group(2)+'</a>'
     return re.sub(r'(<a[^>]*style="[^"]*background[^>]*>)(\s*▶[^<]*?)</a>',cta,h,flags=re.I)
 def _d26_title(t,h,item=None,existing=None):
     t=(t or '').strip()
@@ -1224,7 +1224,7 @@ _D26B_PA=apply; _D26B_PC=check
 def _d26b_cat(t,h,item=None):
     src=''
     if isinstance(item,dict): src=str(item.get('itemName') or item.get('name') or '')
-    src+=' '+(t or '')+' '+re.sub(r'<[^>]+>',' ',h or '')[:500]
+    src+=' '+(t or '')+' '+re.sub(r'<[^>]+>',' ',h or '')
     hits=[n for n in _D26_NOUN if n in src]
     return max(hits,key=len) if hits else '暮らしのアイテム'
 def _d26b_title(t,h,item=None,existing=None):
@@ -1244,11 +1244,11 @@ def _d26b_san(h):
     h=h or ''
     def am(m):
         op=m.group(1)
-        op=re.sub(r'background(?:-color)?\s*:\s*#[0-9a-fA-F]{3,6}','background:#d32f2f',op,flags=re.I)
+        op=re.sub(r'background(?:-color)?\s*:\s*#[0-9a-fA-F]{3,6}','background:#c0392b',op,flags=re.I)
         if 'background' not in op:
-            if 'style="' in op: op=op.replace('style="','style="background:#d32f2f;color:#fff;font-weight:bold;',1)
-            elif "style='" in op: op=op.replace("style='","style='background:#d32f2f;color:#fff;font-weight:bold;",1)
-            else: op=op[:-1]+' style="background:#d32f2f;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">'
+            if 'style="' in op: op=op.replace('style="','style="background:#c0392b;color:#fff;font-weight:bold;',1)
+            elif "style='" in op: op=op.replace("style='","style='background:#c0392b;color:#fff;font-weight:bold;",1)
+            else: op=op[:-1]+' style="background:#c0392b;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;">'
         return op+'Amazonでも同じ商品を探す</a>'
     return re.sub(r"(<a[^>]*href=[\"'][^\"']*amazon[^\"']*[\"'][^>]*>).*?</a>",am,h,flags=re.I|re.S)
 def apply(*a,**k):
@@ -1260,4 +1260,6 @@ def apply(*a,**k):
 def check(*a,**k):
     iss=list(_D26B_PC(*a,**k)); t=a[0] if a else ''; h=a[1] if len(a)>1 else ''
     return [i for i in iss if not ('title_abstract_no_category' in str(i) and any(n in (t or '') for n in _D26_NOUN)) and not ('使い勝手' in str(i) and '使い勝手' not in (t or ''))]
-
+# dai20261226c
+for _n in ['モバイルバッテリー','電熱ベスト','ワイヤレスイヤホン','マッサージガン','ガジェット','バッテリー','イヤホン']:
+    if _n not in _D26_NOUN: _D26_NOUN.append(_n)
