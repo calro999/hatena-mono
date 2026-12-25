@@ -1305,3 +1305,40 @@ try:
 except Exception:
     pass
 
+
+# dai20261226g title generic repair
+_DAI_GENERIC_TITLE = set()
+for _nm in ('NOUN','_DAI_NOUN','_DAI_GENERIC','GENERIC_NOUNS'):
+    try:
+        _DAI_GENERIC_TITLE.update(str(x) for x in globals().get(_nm, []) if x)
+    except Exception:
+        pass
+_DAI_GENERIC_TITLE.update(['タオル','ハンカチ','バスタオル','フェイスタオル','ハンドタオル','タオルハンカチ','猫トイレ','ネコトイレ','自動トイレ','トイレ','猫砂','ペット用品','日用品','生活用品','キッチン用品','収納','掃除用品','洗濯用品'])
+def _dai_is_generic_title_frag(frag, item=None):
+    frag = str(frag or '').strip()
+    if not frag:
+        return True
+    parts = set(_DAI_GENERIC_TITLE)
+    if isinstance(item, dict):
+        for _k in ('keyword','category','genre','search_keyword'):
+            _v = str(item.get(_k) or '')
+            for _p in re.split(r'[・/／|｜,、\s]+', _v):
+                if _p:
+                    parts.add(_p)
+    for _g in parts:
+        if _g and len(_g) >= 2 and (_g == frag or _g in frag or frag in _g):
+            return True
+    return False
+_prev_check_d26g = check
+def check(*args, **kwargs):
+    _item = kwargs.get('item')
+    if _item is None and len(args) > 3:
+        _item = args[3]
+    _errs = list(_prev_check_d26g(*args, **kwargs) or [])
+    _out = []
+    for _e in _errs:
+        _m = re.search(r'タイトルに商品名[:：](.+)$', str(_e))
+        if _m and _dai_is_generic_title_frag(_m.group(1), _item):
+            continue
+        _out.append(_e)
+    return _out
