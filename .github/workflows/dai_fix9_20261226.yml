@@ -84,15 +84,18 @@ jobs:
           '''
               assert '\ndef main():' in t
               t = t.replace('\ndef main():', helper + '\ndef main():', 1)
-              t2, n = re.subn(r'(    if not items:\n        print\([^\n]*\n)        sys\.exit\(1\)', r'\1        _dai_fallback_keyword(search_keywords)', t, count=1)
-              assert n == 1, 'if not items anchor not found'
+              t2, n = re.subn(r'        print\("Error:[^\n]*\n        sys\.exit\(1\)\n', '        continue\n', t, count=1)
+              assert n == 1, 'fetch exit anchor not found'
               t = t2
+              anchor = '    print(f"Successfully fetched'
+              assert anchor in t
+              t = t.replace(anchor, '    if not items:\n        _dai_fallback_keyword(search_keywords)\n' + anchor, 1)
               assert '        sys.exit(0)\n' in t
               t = t.replace('        sys.exit(0)\n', '        _dai_fallback_keyword(search_keywords)\n', 1)
               anchor2 = '        if not passed:\n            print(f"Validation FAILED'
               assert anchor2 in t, 'validation anchor not found'
               repair = '''        _repair_try = 0
-                  while (not passed) and _repair_try < 8 and any('タイトル' in str(_e) for _e in (errors or [])):
+                  while (not passed) and _repair_try < 8 and any('タイトル' in str(_e) for _e in (val_errors or [])):
                       _noun = str(target_item.get('keyword') or target_item.get('category') or '暮らしのアイテム').split('・')[0].split('/')[0].strip() or '暮らしのアイテム'
                       _templates = [f'{_noun}選びで失敗しないための使い勝手とお手入れのポイント', f'{_noun}の使い勝手を比べる、毎日の暮らしに合う選び方ガイド', f'{_noun}を長く快適に使うためのサイズと素材の見極め方解説', f'{_noun}購入前に確認したい機能と価格、設置場所のチェック', f'{_noun}の手入れしやすさと耐久性を見て選ぶための基礎知識', f'{_noun}で暮らしを整える、用途に合わせた形と容量の選び方', f'{_noun}を使う場面から考える、無理なく続けられる活用術', f'{_noun}の価格差はどこから生まれるのか、特徴を比べる解説']
                       _cand_title = _templates[_repair_try]
@@ -101,13 +104,13 @@ jobs:
                           _cand_title += '｜価格と特徴を比べて納得して選ぶための詳しい解説'
                       _cand_title = _cand_title[:60]
                       print(f'タイトル修正して再検証 {_repair_try}: {_cand_title}')
-                      _ok, _errs = generator.validate_article(_cand_title, article_html, target_item)
+                      _ok, _errs = article_gen.validate_article(title=_cand_title, html_content=article_content, item=target_item, categories=categories, existing_titles=existing_titles)
                       if _ok:
-                          generated_title = _cand_title
+                          title = _cand_title
                           passed = True
-                          errors = []
-                      elif len(_errs or []) < len(errors or []):
-                          errors = _errs
+                          val_errors = []
+                      elif len(_errs or []) < len(val_errors or []):
+                          val_errors = _errs
           '''
               t = t.replace(anchor2, repair + anchor2, 1)
               t2, n = re.subn(r'(    if not posted:\n        print\([^\n]*\n)        sys\.exit\(1\)', r'\1        _dai_fallback_keyword(search_keywords)', t, count=1)
