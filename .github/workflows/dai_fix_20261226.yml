@@ -13,7 +13,7 @@ jobs:
       HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v
         with:
           python-version: '3.11'
       - run: pip install -q requests
@@ -102,7 +102,7 @@ jobs:
           print('QG FUNCS',[x for x in dir(qg) if not x.startswith('__')][:80])
           item={'itemName':'マッサージガン 軽量 静音 充電式','itemPrice':3980}
           html='<p>肩こりが気になる毎日を、もっと軽やかに過ごしたい方へ。</p><p>軽量で静音なら、夜のリラックスタイムにも使いやすい魅力があります。</p><p>充電式で場所を選ばず、価格と機能のバランスも注目のポイントです。</p><p><img src="https://example.com/a.jpg" alt="マッサージガン"></p><h2>マッサージガンの選び方</h2><p>購入前に確認すべきことは何ですか。3,980円です。</p><p><a href="https://www.amazon.co.jp/s?k=x" style="background:#ff9900;color:#fff;">▶ Amazonでも同じ商品を探す</a></p>'
-          t,h=qg.apply('鏡選び、機能が決め手で日々の暮らしを快適にする',html,[],item)
+          t,h=qg.apply('鏡選び、機能が決め手で日々の暮らしを快適にする',html,[],item)[:2]
           print('SELFTEST title',len(t),t); print('SELFTEST html',h[:800])
           assert 24<=len(t)<=40 and '選び方' not in t+h and '購入前に確認すべき' not in h
           assert '>Amazonでも同じ商品を探す</a>' in h and '#d32f2f' in h and '#ff9900' not in h
@@ -131,7 +131,7 @@ jobs:
                   draft=e.findtext('app:control/app:draft',default='no',namespaces=NS); alt=''
                   for l in e.findall('a:link',NS):
                       if l.get('rel')=='alternate': alt=l.get('href')
-                  nt,nh=qg.apply(title,content,[],None)
+                  nt,nh=qg.apply(title,content,[],None)[:2]
                   print('DEC25',draft,dt,title,'=>',nt,alt,'changed',nt!=title or nh!=content)
                   results.append((draft,alt,nt))
                   if nt!=title or nh!=content:
