@@ -1275,3 +1275,8 @@ def apply(*a,**k):
     for x,y in [('モバイルバッテリー','バッテリー'),('ワイヤレスイヤホン','イヤホン'),('マッサージガン','マッサージ器'),('電熱ベスト','ベスト')]: t=t.replace(x,y)
     if len(t)<24: t=t+'で毎日が変わる実力に注目'
     return (t[:40],r[1])+tuple(r[2:])
+# dai20261226f
+for _n in ['バッテリー','イヤホン','ベスト','マッサージ器','充電器','ガジェット']:
+    if _n not in _DAI_NOUN: _DAI_NOUN.append(_n)
+    if _n not in NOUN: NOUN.append(_n)
+print('DAI_NOUN sample',_DAI_NOUN[:20])
