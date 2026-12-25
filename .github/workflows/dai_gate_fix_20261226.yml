@@ -1,0 +1,63 @@
+name: dai gate fix 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Diagnose, unify Amazon CTA color, self-test
+        run: |
+          python - <<'PY'
+          import subprocess, sys
+          from pathlib import Path
+          def run_gate(label):
+              r = subprocess.run([sys.executable, 'quality_gate_20261217.py'], capture_output=True, text=True)
+              tail = (r.stdout + r.stderr)[-1200:]
+              print(label, 'exit', r.returncode)
+              print(tail)
+              enc = tail.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+              print('::notice::' + label + ' exit=' + str(r.returncode) + ' ' + enc)
+              return r.returncode
+          run_gate('gate-before')
+          p = Path('quality_gate_20261217.py')
+          s = p.read_text(encoding='utf-8')
+          n = s.count('#d32f2f')
+          print('d32f2f occurrences in gate:', n)
+          if n:
+              p.write_text(s.replace('#d32f2f', '#c0392b'), encoding='utf-8')
+          w = Path('.github/workflows/dai_fix_20261226.yml')
+          if w.exists():
+              ws = w.read_text(encoding='utf-8')
+              if '#d32f2f' in ws:
+                  w.write_text(ws.replace('#d32f2f', '#c0392b'), encoding='utf-8')
+                  print('dai_fix selftest expectation unified to c0392b')
+          rc = run_gate('gate-after')
+          assert rc == 0, 'quality gate self-test still failing, see gate-after notice'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location('qg', 'quality_gate_20261217.py')
+          q = importlib.util.module_from_spec(spec); spec.loader.exec_module(q)
+          item = {'name': 'テスト商品', 'price': 1234, 'url': 'https://item.rakuten.co.jp/test/1/'}
+          html = '<p>導入文です。</p><p><a href="https://www.amazon.co.jp/s?k=test" style="background:#ff9900;color:#fff;">Amazonで見る</a></p>'
+          t, h, rep = q.apply('テスト商品のレビュー', html, item)
+          print('sample html:', h)
+          print('::notice::sample c0392b=' + str('#c0392b' in h) + ' ff9900=' + str('#ff9900' in h) + ' d32f2f=' + str('#d32f2f' in h))
+          assert '#ff9900' not in h, h
+          assert '#c0392b' in h, h
+          print('SELFTEST OK')
+          PY
+      - name: Commit fix
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add quality_gate_20261217.py .github/workflows/dai_fix_20261226.yml
+          git diff --cached --stat
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "fix: Quality gate Amazon CTA色を#c0392bに統一し自己テストを緑に (dai 20261226)"
+          git pull --rebase origin main
+          git push origin main
