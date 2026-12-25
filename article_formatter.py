@@ -9,24 +9,7 @@ class DraftArticleFormatter:
     """ユーザー指定の高品質スタイルに完全準拠したHTMLレビュー記事ジェネレーター"""
 
     # Gemini 1.5系は完全廃止のため絶対禁止。最新世代のみローテーション
-    GEMINI_MODELS = [
-        "gemini-4-hydrogen",
-        "gemini-4-neon",
-        "gemini-4-carbon",
-        "gemini-4-argon",
-        "gemini-2.5-flash",
-        "gemini-2.0-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-2.0-flash-lite",
-        "gemini-3.7-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
-        "gemini-3-flash",
-        "gemini-2.5-pro",
-        "gemini-3.1-pro"
-    ]
+    GEMINI_MODELS = ['gemini-2.5-flash','gemini-2.0-flash','gemini-2.5-flash-lite','gemini-2.0-flash-lite']
 
     def _call_gemini(self, prompt: str) -> Optional[str]:
         api_key = os.environ.get("GEMINI_API_KEY")
