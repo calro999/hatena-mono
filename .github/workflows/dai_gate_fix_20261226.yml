@@ -55,11 +55,6 @@ jobs:
                '']
               s = s.rstrip() + '\n' + '\n'.join(lines) + '\n'
           p.write_text(s, encoding='utf-8')
-          w = Path('.github/workflows/dai_fix_20261226.yml')
-          if w.exists():
-              ws = w.read_text(encoding='utf-8')
-              if '#d32f2f' in ws:
-                  w.write_text(ws.replace('#d32f2f', '#c0392b'), encoding='utf-8')
           rc = run_gate('gate-after')
           assert rc == 0, 'quality gate self-test still failing'
           import importlib.util
@@ -78,7 +73,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add quality_gate_20261217.py .github/workflows/dai_fix_20261226.yml
+          git add quality_gate_20261217.py
           git diff --cached --stat
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
           git commit -m "fix: Quality gate Amazon CTA色サンプルを#c0392b変換し自己テストを緑に (dai 20261226)"
