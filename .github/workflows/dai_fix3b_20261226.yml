@@ -1,0 +1,22 @@
+name: dai fix3b 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fix banned title words
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          s=s.replace('の魅力に注目','の実力に注目').replace('の魅力は','の実力は').replace('の魅力と実力','の実力と機能')
+          open(p,'w',encoding='utf-8').write(s); print('fixed')
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: タイトル禁止表現の魅力を除去" || echo nochange
+          git push
