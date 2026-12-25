@@ -42,9 +42,9 @@ jobs:
           import importlib.util
           spec = importlib.util.spec_from_file_location('qg', 'quality_gate_20261217.py')
           q = importlib.util.module_from_spec(spec); spec.loader.exec_module(q)
-          item = {'name': 'テスト商品', 'price': 1234, 'url': 'https://item.rakuten.co.jp/test/1/'}
+          item = {'title': 'テスト商品', 'name': 'テスト商品', 'price': 1234, 'url': 'https://item.rakuten.co.jp/test/1/'}
           html = '<p>導入文です。</p><p><a href="https://www.amazon.co.jp/s?k=test" style="background:#ff9900;color:#fff;">Amazonで見る</a></p>'
-          t, h, rep = q.apply('テスト商品のレビュー', html, item)
+          t, h, rep = q.apply_item('テスト商品のレビュー', html, item)
           print('sample html:', h)
           print('::notice::sample c0392b=' + str('#c0392b' in h) + ' ff9900=' + str('#ff9900' in h) + ' d32f2f=' + str('#d32f2f' in h))
           assert '#ff9900' not in h, h
