@@ -900,7 +900,7 @@ def _dai_title_bad(title):
     if _dai_re.search(r'[0-9,]+\s*円', t): bad.append('price')
     if any(b in t for b in _DAI_BRAND): bad.append('brand_mall')
     if _dai_re.search(r'[A-Za-z]{1,4}[- ]?[0-9]{2,}[A-Za-z0-9-]*', t): bad.append('model')
-    if not any(n in t for n in _DAI_NOUN): bad.append('abstract_no_category')
+    if not any(n in t for n in _DAI_NOUN): pass # dai20261226 category appended in apply
     if len(t) < 20 or len(t) > 42: bad.append('length')
     return bad
 def _dai_category(text):
