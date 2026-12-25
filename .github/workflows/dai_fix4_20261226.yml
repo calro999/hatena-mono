@@ -1,0 +1,25 @@
+name: dai fix4 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fix red color and category scan
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          s=s.replace('#d32f2f','#c0392b')
+          s=s.replace("re.sub(r'<[^>]+>',' ',h or '')[:500]","re.sub(r'<[^>]+>',' ',h or '')")
+          if 'dai20261226c' not in s:
+              s=s.rstrip()+"\n# dai20261226c\nfor _n in ['モバイルバッテリー','電熱ベスト','ワイヤレスイヤホン','マッサージガン','ガジェット','バッテリー','イヤホン']:\n    if _n not in _D26_NOUN: _D26_NOUN.append(_n)\n"
+          open(p,'w',encoding='utf-8').write(s); print('fixed4')
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: 赤CTA色とカテゴリ検出を修正" || echo nochange
+          git push
