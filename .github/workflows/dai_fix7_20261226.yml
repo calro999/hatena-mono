@@ -1,0 +1,23 @@
+name: dai fix7 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: add category nouns
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          if 'dai20261226f' not in s:
+              s=s.rstrip()+"\n# dai20261226f\nfor _n in ['バッテリー','イヤホン','ベスト','マッサージ器','充電器','ガジェット']:\n    if _n not in _DAI_NOUN: _DAI_NOUN.append(_n)\n    if _n not in NOUN: NOUN.append(_n)\nprint('DAI_NOUN sample',_DAI_NOUN[:20])\n"
+          open(p,'w',encoding='utf-8').write(s); print('fixed7')
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: カテゴリ名詞を追加" || echo nochange
+          git push
