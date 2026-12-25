@@ -1,0 +1,23 @@
+name: dai fix6 20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shorten title category
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          if 'dai20261226e' not in s:
+              s=s.rstrip()+"\n# dai20261226e\n_D26E_PA=apply\ndef apply(*a,**k):\n    r=_D26E_PA(*a,**k); t=r[0]\n    for x,y in [('モバイルバッテリー','バッテリー'),('ワイヤレスイヤホン','イヤホン'),('マッサージガン','マッサージ器'),('電熱ベスト','ベスト')]: t=t.replace(x,y)\n    if len(t)<24: t=t+'で毎日が変わる実力に注目'\n    return (t[:40],r[1])+tuple(r[2:])\n"
+          open(p,'w',encoding='utf-8').write(s); print('fixed6')
+          PY
+      - name: commit
+        run: |
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m "dai: タイトル内カテゴリを短形化" || echo nochange
+          git push
