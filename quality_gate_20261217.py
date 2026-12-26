@@ -1342,3 +1342,85 @@ def check(*args, **kwargs):
             continue
         _out.append(_e)
     return _out
+# dai20261226h final
+_D26H_GENERIC=re.compile(r'(便利で毎日が変わる|毎日が変わる実力に注目|の実力に注目|自動で毎日が変わる|折りたたみで毎日が変わる|軽量で毎日が変わる|ガジェットの実力|実力に注目)')
+_D26H_CATS=['布団乾燥機','ロボット掃除機','衣類スチーマー','オゾン脱臭機','パネルヒーター','ヘッドホン','ドライヤー','収納ボックス','バスタオル','マットレス','スマートウォッチ','加湿器','マウス','掃除機','ヒーター','タオル','ベッド','テーブル','ガジェット']
+_D26H_FEATS=['マット不要','シングルノズル','自動ゴミ収集','モップ洗浄','大風量','速乾','5面開き','キャスター付き','木製天板','マイクロファイバー','高反発','三つ折り','全部洗える','通話','LINE通知','心拍数','血中酸素','睡眠','大容量','ハイブリッド','小型軽量','2way','マグネット','遠赤外線','マイク付き','有線','エルゴノミクス','縦型','ワイヤレス','ダニ対策','吸水','柄付き','折りたたみ']
+def _d26h_name(item=None,html=''):
+    if isinstance(item,dict):
+        for k in ('name','title','product_name','item_name','itemName'):
+            if item.get(k): return str(item[k]).strip()
+    m=re.search(r'<strong>([^<]{4,})</strong>',html or '')
+    if m: return m.group(1).strip()
+    m=re.search(r'alt="([^"]{4,})"',html or '')
+    return m.group(1).strip() if m else ''
+def _d26h_cat_feat(name):
+    cat=next((c for c in _D26H_CATS if c in name),'')
+    feats=[f for f in _D26H_FEATS if f in name and f!=cat][:3]
+    return cat,feats
+def _d26h_title(title,item=None,html=''):
+    name=_d26h_name(item,html); cat,feats=_d26h_cat_feat(name)
+    if not cat: return title
+    if title and not _D26H_GENERIC.search(title) and cat in title: return title
+    core='・'.join(feats+[cat]) if feats else cat
+    return (core+'の選び方と使う前の確認')[:60]
+def _d26h_clean(html,item=None,title=''):
+    h=html or ''
+    h=re.sub(r'<p>\s*<img[^>]*(?:view=2|使用イメージ)[^>]*>\s*</p>','',h)
+    h=re.sub(r'<img[^>]*(?:view=2|使用イメージ)[^>]*>','',h)
+    h=re.sub(r'<h2>[^<]*の選び方と使う前の確認</h2>.*?(?=<h2>|$)','',h,flags=re.S)
+    seen=set(); out=[]
+    for p in re.split(r'(<p>.*?</p>)',h,flags=re.S):
+        t=re.sub(r'<[^>]+>','',p).strip()
+        if len(t)>30 and t in seen: continue
+        if len(t)>30: seen.add(t)
+        out.append(p)
+    h=''.join(out)
+    def _red(m):
+        tag=m.group(0)
+        if 'background' in tag: tag=re.sub(r'background(?:-color)?\s*:[^;"}]+','background:#c0392b',tag)
+        elif 'style=' in tag: tag=tag.replace('style="','style="background:#c0392b;color:#fff;',1)
+        else: tag=tag[:-1]+' style="background:#c0392b;color:#fff">'
+        return tag
+    h=re.sub(r'<a\b[^>]*(?:affiliate|amazon|rakuten|yahoo|a8|▶)[^>]*>',_red,h,flags=re.I)
+    name=_d26h_name(item,h); cat,feats=_d26h_cat_feat(name)
+    if cat:
+        price=''
+        if isinstance(item,dict) and item.get('price'): price=f"参考価格は{int(float(item['price'])):,}円です。"
+        lines=[f"{'・'.join(feats) if feats else cat}の{cat}で、商品名にある特徴を中心に確認できます。",price or f"{cat}を選ぶときは、商品名にある{'・'.join(feats) if feats else '仕様'}が使い方に合うか見てください。",f"{cat}のサイズ・対応条件・手入れ方法を購入前に確認してください。"]
+        block='<p>【PR】本記事はアフィリエイト広告を含みます。<br>'+'<br>'.join(lines)+'</p>\n'
+        if '【PR】' not in h[:600]: h=block+h
+    return h
+try:
+    _d26h_prev_check=check
+    def check(*args,**kwargs):
+        errs=list(_d26h_prev_check(*args,**kwargs) or [])
+        title=str(kwargs.get('title') or (args[0] if args else '')); html=str(kwargs.get('html') or (args[1] if len(args)>1 else '')); item=kwargs.get('item') or (args[3] if len(args)>3 else None)
+        name=_d26h_name(item,html); cat,feats=_d26h_cat_feat(name)
+        if _D26H_GENERIC.search(title): errs.append('汎用タイトル禁止')
+        if cat and cat not in title: errs.append('タイトルに商品名内のカテゴリなし:'+cat)
+        if 'view=2' in html or '使用イメージ' in html: errs.append('捏造画像禁止')
+        if html.count('の選び方と使う前の確認')>1: errs.append('重複フィラー禁止')
+        if '【PR】' not in re.sub(r'<[^>]+>',' ',html[:1200]): errs.append('冒頭PRなし')
+        return errs
+except Exception: pass
+try:
+    _d26h_prev_apply_item=apply_item
+    def apply_item(*a,**k):
+        res=_d26h_prev_apply_item(*a,**k)
+        if isinstance(res,tuple) and len(res)>=2 and isinstance(res[1],str):
+            item=k.get('item') or (a[0] if a and isinstance(a[0],dict) else None)
+            title=_d26h_title(str(res[0]),item,res[1])
+            return (title,_d26h_clean(res[1],item,title))+res[2:]
+        return res
+except Exception: pass
+try:
+    _d26h_prev_apply=apply
+    def apply(*a,**k):
+        res=_d26h_prev_apply(*a,**k)
+        if isinstance(res,tuple) and len(res)>=2 and isinstance(res[1],str):
+            item=k.get('item') or (a[0] if a and isinstance(a[0],dict) else None)
+            title=_d26h_title(str(res[0]),item,res[1])
+            return (title,_d26h_clean(res[1],item,title))+res[2:]
+        return res
+except Exception: pass
