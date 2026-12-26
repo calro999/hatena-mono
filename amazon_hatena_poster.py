@@ -39,7 +39,7 @@ def main():
     slot = "rakuten_main" if test_draft else get_next_public_slot()
     if slot is None:
         print("Daily public post limit reached (9 rakuten_main + 3 amazon_search_sub = 12). Skipping.")
-        _dai_fallback_keyword(search_keywords)
+        return
     print(f"Selected daily slot: {slot}")
     print("=== Starting Amazon Hatena Blog Auto Poster ===")
     
@@ -177,7 +177,7 @@ def main():
     print(f"Skipped {len(skipped_items)} items at pre-check: {skipped_items}")
     if not valid_candidates:
         print("Error: No valid item with complete required data found. Exiting without posting.")
-        sys.exit(0)
+        _dai_fallback_keyword(search_keywords)
 
     from datetime import datetime
     fetched_date = datetime.now().strftime("%Y-%m-%d")
@@ -287,7 +287,7 @@ def main():
                 _cand_title += '｜価格と特徴を比べて納得して選ぶための詳しい解説'
             _cand_title = _cand_title[:60]
             print(f'タイトル修正して再検証 {_repair_try}: {_cand_title}')
-            _ok, _errs = article_gen.validate_article(title=_cand_title, html_content=article_content, item=target_item, categories=categories, existing_titles=existing_titles)
+            _ok, _errs = article_gen.validate_article(title=_cand_title, html_content=article_content, item=target_item, categories=categories, existing_titles=recent_titles)
             if _ok:
                 title = _cand_title
                 passed = True
