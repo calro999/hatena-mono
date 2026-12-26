@@ -1424,3 +1424,38 @@ try:
             return (title,_d26h_clean(res[1],item,title))+res[2:]
         return res
 except Exception: pass
+# dai20261226i: opening order is attractive 3 lines first, PR immediately after (never PR first)
+_PR26I='【PR】本記事はアフィリエイト広告を含みます。'
+def _d26i_reorder(h):
+    h=str(h or '')
+    p=re.escape(_PR26I)
+    h=re.sub(r'(<p[^>]*>)\s*'+p+r'\s*<br[^>]*>((?:(?!</p>).)*?)</p>',lambda m:m.group(1)+m.group(2).rstrip()+'<br>'+_PR26I+'</p>',h,count=1,flags=re.S)
+    h=re.sub(r'<p[^>]*>\s*'+p+r'\s*</p>\s*(<p[^>]*>\s*<img[^>]*>\s*</p>)\s*(<p[^>]*>(?:(?!</p>).)*?</p>)',lambda m:m.group(1)+m.group(2)+'<p>'+_PR26I+'</p>',h,count=1,flags=re.S)
+    h=re.sub(r'(<p[^>]*>\s*<img[^>]*>\s*</p>)\s*<p[^>]*>\s*'+p+r'\s*</p>\s*((?:<p[^>]*>(?:(?!</p>).)*?</p>\s*){3})',lambda m:m.group(1)+m.group(2)+'<p>'+_PR26I+'</p>',h,count=1,flags=re.S)
+    return h
+try:
+    _d26i_prev_apply=apply
+    def apply(*a,**k):
+        res=_d26i_prev_apply(*a,**k)
+        if isinstance(res,tuple) and len(res)>=2 and isinstance(res[1],str):
+            return (res[0],_d26i_reorder(res[1]))+res[2:]
+        return res
+except Exception: pass
+try:
+    _d26i_prev_apply_item=apply_item
+    def apply_item(*a,**k):
+        res=_d26i_prev_apply_item(*a,**k)
+        if isinstance(res,tuple) and len(res)>=2 and isinstance(res[1],str):
+            return (res[0],_d26i_reorder(res[1]))+res[2:]
+        return res
+except Exception: pass
+try:
+    _d26i_prev_check=check
+    def check(*args,**kwargs):
+        errs=list(_d26i_prev_check(*args,**kwargs) or [])
+        html=str(kwargs.get('html') or (args[1] if len(args)>1 else ''))
+        txt=re.sub(r'<[^>]+>',' ',html).strip()
+        if txt.startswith('【PR】') and '冒頭順序:魅力3行→PRでない' not in errs:
+            errs.append('冒頭順序:魅力3行→PRでない')
+        return errs
+except Exception: pass
