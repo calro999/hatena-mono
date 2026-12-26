@@ -1,0 +1,33 @@
+name: dai_fix10_20261226
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('amazon_hatena_poster.py')
+          t = p.read_text(encoding='utf-8')
+          assert 'existing_titles=existing_titles' in t
+          t = t.replace('existing_titles=existing_titles', 'existing_titles=recent_titles', 1)
+          t2, n = re.subn(r'(    if slot is None:\n        print\([^\n]*\n)        _dai_fallback_keyword\(search_keywords\)', r'\1        return', t, count=1)
+          assert n == 1, 'slot anchor'
+          t = t2
+          t2, n = re.subn(r'(    if not valid_candidates:\n        print\([^\n]*\n)        sys\.exit\(0\)', r'\1        _dai_fallback_keyword(search_keywords)', t, count=1)
+          assert n == 1, 'valid candidates anchor'
+          t = t2
+          p.write_text(t, encoding='utf-8')
+          print('patched10')
+          PY
+          python -m py_compile amazon_hatena_poster.py quality_gate_20261217.py
+          git config user.name dai-fix
+          git config user.email dai-fix@users.noreply.github.com
+          git add amazon_hatena_poster.py
+          git diff --cached --stat
+          git commit -m 'dai20261226h タイトル再検証の変数名と日次枠・候補なし時の切替先を修正' || echo 'no changes'
+          git push
