@@ -83,6 +83,68 @@ def title_issues(title, *args, **kwargs):
     if any(_similar(t, old) for old in existing): issues.append('title_duplicate_or_similar')
     return issues
 
+
+
+# --- diversification layer: need variants + spec-first features ---
+def _features(src, cat):
+    specs, feats = [], []
+    for m in SPEC_RE.finditer(src):
+        s = m.group(0).replace(' ', '')
+        if s not in specs: specs.append(s)
+    for f in FEATS:
+        if f in src and f not in cat and f not in feats: feats.append(f)
+    return specs + feats
+
+def _need_variants(cat):
+    base = NEEDS.get(cat) or next((v for k, v in NEEDS.items() if k in cat or cat in k), '毎日の使い勝手を良くする')
+    return [base, cat + '選びで失敗したくない人へ', '毎日の暮らしで使う' + cat + 'に', cat + 'の買い替えを考えるときに', '置き場所や使い方で選ぶ' + cat + 'に', cat + 'を長く使いたい人へ', '家族みんなで使う' + cat + 'に', '一人暮らしの' + cat + '選びに']
+
+def _candidates(cat, feats, src):
+    needs = _need_variants(cat)
+    f = feats or ['使い勝手']
+    combos = list(itertools.permutations(f[:7], 2)) or [(f[0], '')]
+    pats = [
+        '{need}{cat}、{f1}と{f2}が選ぶ決め手になる理由',
+        '{f1}の{cat}は{need}、{f2}も見逃せない魅力',
+        '{need}選びたい{f1}の{cat}、{f2}で差がつく使い心地',
+        '{cat}選びで迷ったら{f1}、{need}うれしい{f2}付き',
+        '{f1}・{f2}の{cat}、{need}頼れる一台の魅力',
+        '{need}{f1}の{cat}、{f2}まで考えられた設計',
+        '{cat}の{f1}が便利、{need}活きる{f2}の工夫',
+        '{f1}と{f2}を備えた{cat}、{need}使いたくなる理由',
+        '{need}、{f1}と{f2}を備えた{cat}の使い心地',
+        '{cat}は{f1}で選ぶ、{need}役立つ{f2}のポイント',
+        '{f2}に注目したい{cat}、{f1}と合わせて{need}',
+        '{need}比べたい{cat}の{f1}、{f2}も確認したい仕様',
+    ]
+    seed = int(hashlib.md5((src + cat).encode()).hexdigest()[:6], 16)
+    out = []
+    total = len(pats) * len(combos) * len(needs)
+    for i in range(total):
+        p = pats[(seed + i) % len(pats)]
+        f1, f2 = combos[(seed + i // len(pats)) % len(combos)]
+        need = needs[(seed + i // (len(pats) * 3)) % len(needs)]
+        t = p.format(need=need, cat=cat, f1=f1, f2=f2 or f1).strip()
+        t = t.replace('人へ' + cat, '人の' + cat).replace('人へ、', '人に、')
+        if t not in out: out.append(t)
+    return out
+
+def build_title(*args, **kwargs):
+    src, existing = _source(args, kwargs)
+    cat = _category(src)
+    feats = _features(src, cat)
+    best, best_issues = None, None
+    for t in _candidates(cat, feats, src):
+        iss = title_issues(t, {'title': src, 'existing_titles': existing})
+        if not iss: return t
+        if best_issues is None or len(iss) < len(best_issues): best, best_issues = t, iss
+    tails = ('選び方のポイント','使い方の工夫','比較したい仕様','日常での活かし方','置き場所の考え方','お手入れのしやすさ','家族で使う場面','一人で使う場面','季節ごとの使い方','長く使うための確認点','買い替え時の見直し点','置き場所ごとの使い分け')
+    for need in _need_variants(cat):
+        for tail in tails:
+            for f1 in (feats[:4] or ['']):
+                t = ('%s%s、%s%s' % (need, cat, (f1 + 'の') if f1 else '', tail))[:42]
+                if not title_issues(t, {'title': src, 'existing_titles': existing}): return t
+    return best or (cat + 'の選び方、毎日の使い勝手で比べたいポイント')
 def _candidates(cat, feats, src):
     need = NEEDS.get(cat) or next((v for k, v in NEEDS.items() if k in cat or cat in k), '毎日の使い勝手を良くする')
     f = feats or ['使い勝手']
@@ -193,3 +255,54 @@ def install(g):
     g['apply_item'] = seo_apply_item
     g['seo_title_issues'] = title_issues
     g['seo_build_title'] = build_title
+
+# --- diversification layer v2 (final definitions win) ---
+def _need_variants(cat):
+    base = NEEDS.get(cat) or next((v for k, v in NEEDS.items() if k in cat or cat in k), '毎日の使い勝手を良くする')
+    return [base, cat + '選びで失敗したくない人へ', '毎日の暮らしで使う' + cat + 'に', cat + 'の買い替えを考えるときに', '置き場所や使い方で選ぶ' + cat + 'に', cat + 'を長く使いたい人へ', '家族みんなで使う' + cat + 'に', '一人暮らしの' + cat + '選びに']
+
+def _candidates(cat, feats, src):
+    needs = _need_variants(cat)
+    f = feats or ['使い勝手']
+    combos = list(itertools.permutations(f[:7], 2)) or [(f[0], '')]
+    pats = [
+        '{need}{cat}、{f1}と{f2}が選ぶ決め手になる理由',
+        '{f1}の{cat}は{need}、{f2}も見逃せない魅力',
+        '{need}選びたい{f1}の{cat}、{f2}で差がつく使い心地',
+        '{cat}選びで迷ったら{f1}、{need}うれしい{f2}付き',
+        '{f1}・{f2}の{cat}、{need}頼れる一台の魅力',
+        '{need}{f1}の{cat}、{f2}まで考えられた設計',
+        '{cat}の{f1}が便利、{need}活きる{f2}の工夫',
+        '{f1}と{f2}を備えた{cat}、{need}使いたくなる理由',
+        '{need}、{f1}と{f2}を備えた{cat}の使い心地',
+        '{cat}は{f1}で選ぶ、{need}役立つ{f2}のポイント',
+        '{f2}に注目したい{cat}、{f1}と合わせて{need}',
+        '{need}比べたい{cat}の{f1}、{f2}も確認したい仕様',
+    ]
+    seed = int(hashlib.md5((src + cat).encode()).hexdigest()[:6], 16)
+    out = []
+    for i in range(len(pats) * len(combos) * len(needs)):
+        p = pats[(seed + i) % len(pats)]
+        f1, f2 = combos[(seed + i // len(pats)) % len(combos)]
+        need = needs[(seed + i // (len(pats) * 3)) % len(needs)]
+        t = p.format(need=need, cat=cat, f1=f1, f2=f2 or f1).strip()
+        t = t.replace('人へ' + cat, '人の' + cat).replace('人へ、', '人に、')
+        if t not in out: out.append(t)
+    return out
+
+def build_title(*args, **kwargs):
+    src, existing = _source(args, kwargs)
+    cat = _category(src)
+    feats = _features(src, cat)
+    best, best_issues = None, None
+    for t in _candidates(cat, feats, src):
+        iss = title_issues(t, {'title': src, 'existing_titles': existing})
+        if not iss: return t
+        if best_issues is None or len(iss) < len(best_issues): best, best_issues = t, iss
+    tails = ('選び方のポイント','使い方の工夫','比較したい仕様','日常での活かし方','置き場所の考え方','お手入れのしやすさ','家族で使う場面','一人で使う場面','季節ごとの使い方','長く使うための確認点','買い替え時の見直し点','置き場所ごとの使い分け')
+    for need in _need_variants(cat):
+        for tail in tails:
+            for f1 in (feats[:4] or ['']):
+                t = ('%s%s、%s%s' % (need, cat, (f1 + 'の') if f1 else '', tail))[:42]
+                if not title_issues(t, {'title': src, 'existing_titles': existing}): return t
+    return best or (cat + 'の選び方、毎日の使い勝手で比べたいポイント')
