@@ -40,3 +40,13 @@ for e in entries:
  ctrl=ET.SubElement(entry,'{http://www.w3.org/2007/app}control'); ET.SubElement(ctrl,'{http://www.w3.org/2007/app}draft').text='no'
  r=requests.put(edit,headers=wsse(),data=ET.tostring(entry,encoding='utf-8',xml_declaration=True),timeout=30)
  print(alt,'PUT',r.status_code,'rak',len(rak),'ama',len(ama))
+
+# dai title gate all flows 20261227 (comparison etc; reservation/travel excluded)
+try:
+    import os as _dai_os, sys as _dai_sys
+    _dai_sys.path.insert(0, _dai_os.path.dirname(_dai_os.path.abspath(__file__)) or '.')
+    _dai_sys.path.insert(0, _dai_os.getcwd())
+    import title_seo_20261227 as _dai_ts_all
+    _dai_ts_all.install(globals())
+except Exception:
+    pass

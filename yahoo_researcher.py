@@ -424,3 +424,13 @@ def _search_items_rated_20261217(self,*args,**kwargs):
     items=_orig_search_items_20261217(self,*args,**kwargs) or []
     return [i for i in items if float(i.get('review_rate') or 0)>0 and int(i.get('review_count') or 0)>0]
 YahooResearcher.search_items=_search_items_rated_20261217
+
+# dai title gate all flows 20261227 (comparison etc; reservation/travel excluded)
+try:
+    import os as _dai_os, sys as _dai_sys
+    _dai_sys.path.insert(0, _dai_os.path.dirname(_dai_os.path.abspath(__file__)) or '.')
+    _dai_sys.path.insert(0, _dai_os.getcwd())
+    import title_seo_20261227 as _dai_ts_all
+    _dai_ts_all.install(globals())
+except Exception:
+    pass

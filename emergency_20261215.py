@@ -208,4 +208,15 @@ def main():
    iss,_=issues(e["title"],e["content"])
    if iss: bad.append((e["url"],iss))
   print("VERIFY_BAD",json.dumps(bad,ensure_ascii=False));sys.exit(1 if bad else 0)
+
+# dai title gate all flows 20261227 (comparison etc; reservation/travel excluded)
+try:
+    import os as _dai_os, sys as _dai_sys
+    _dai_sys.path.insert(0, _dai_os.path.dirname(_dai_os.path.abspath(__file__)) or '.')
+    _dai_sys.path.insert(0, _dai_os.getcwd())
+    import title_seo_20261227 as _dai_ts_all
+    _dai_ts_all.install(globals())
+except Exception:
+    pass
+
 if __name__=="__main__": main()
