@@ -39,10 +39,10 @@ jobs:
           ms = mod.read_text(encoding='utf-8')
           ms = re.sub(r"\n# --- v3: clean need variants.*?    return issues", "\n    return issues", ms, flags=re.S)
           mod.write_text(ms, encoding='utf-8')              
-          g = g.replace('悩み解決キャッチコピー主役のタイトル', '検索需要のある悩み・用途クエリ＋商品カテゴリ＋商品名・商品データに実在する特徴＋魅力のSEOタイトル（ブランド・型番・価格・モール名・テンプレ表現禁止、商品ごとに固有、24〜42文字）')
-              g = g.replace('キャッチコピー', 'SEOタイトル')
-              g = g.replace('の実力', 'の特徴')
-              gen.write_text(g, encoding='utf-8')
+        g = g.replace('悩み解決キャッチコピー主役のタイトル', '検索需要のある悩み・用途クエリ＋商品カテゴリ＋商品名・商品データに実在する特徴＋魅力のSEOタイトル（ブランド・型番・価格・モール名・テンプレ表現禁止、商品ごとに固有、24〜42文字）')
+            g = g.replace('キャッチコピー', 'SEOタイトル')
+            g = g.replace('の実力', 'の特徴')
+          gen.write_text(g, encoding='utf-8')
           print('patched title generation')
           PY
       - name: Test title SEO gate and regeneration
