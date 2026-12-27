@@ -1,0 +1,70 @@
+name: dai edit dec27c yahoo drafts
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    env:
+      HATENA_ID: ${{ secrets.HATENA_ID }}
+      HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - run: |
+          cat > /tmp/e.py <<'PY'
+          import os,re,xml.etree.ElementTree as ET,requests
+          from xml.sax.saxutils import escape,quoteattr
+          DATA={
+          'パネルヒーター':('遠赤外線パネルヒーター、机に付けて足元ぽかぽか',['デスク下の冷えが気になる日も、足元からじんわり暖かい。','机まわりに付けて使えるから、場所を取らずに済む。','仕事や勉強の集中力を、足元の快適さで支えてくれる。']),
+          'ゲーミングヘッドホン':('マイク付き有線ゲーミングヘッドホン、声も音もクリアに',['友だちとのボイスチャットが、もっと聞き取りやすくなる。','有線なら接続が安定して、ゲームに集中しやすい。','毎日のプレイ時間が、一段と楽しくなるはず。']),
+          '衣類スチーマー':('小型衣類スチーマー、ハンガーに掛けたままシワ伸ばし',['朝の身支度で、服のシワをさっと整えられる。','ハンガーに掛けたまま使えて、アイロン台もいらない。','忙しい日でも、きちんと感を手軽に取り戻せる。']),
+          'オゾン脱臭機':('小型オゾン脱臭機、気になる部屋の臭いをすっきり',['ペットや生活臭が気になる部屋に、頼れる味方がいる。','小型で場所を取らないから、置き場所に困らない。','空気がすっきりすると、くつろぎ時間も心地いい。']),
+          'エルゴノミクスワイヤレスマウス':('縦型ワイヤレスマウス、手首の角度に配慮して楽に操作',['手首を自然な角度に保てて、長時間でも疲れにくい。','ワイヤレスで机まわりもすっきり、動きも自由。','毎日のデスクワークを、もっと快適にしてくれる。']),
+          'ハイブリッド加湿器':('大容量ハイブリッド加湿器、給水の手間を減らして潤う',['乾燥が気になる部屋を、たっぷりの潤いで満たせる。','大容量なら給水の回数が減って、手間も少なくて済む。','のどや肌にやさしい空気で、毎日を快適に。'])}
+          def clean(x): return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]','',x or '')
+          hid=os.environ.get('HATENA_ID') or 'TM-net'; blog='mono-repo.hatenablog.jp'
+          auth=(hid,os.environ['HATENA_API_KEY']); NS={'a':'http://www.w3.org/2005/Atom','app':'http://www.w3.org/2007/app'}
+          url='https://blog.hatena.ne.jp/%s/%s/atom/entry'%(hid,blog); seen=passed=0
+          for page in range(12):
+           r=requests.get(url,auth=auth,timeout=30)
+           if r.status_code!=200: break
+           root=ET.fromstring(r.content); entries=root.findall('a:entry',NS)
+           if not entries: break
+           for e in entries:
+            title=e.findtext('a:title',default='',namespaces=NS); content=e.findtext('a:content',default='',namespaces=NS)
+            draft=e.findtext('app:control/app:draft',default='no',namespaces=NS); upd=e.findtext('a:updated',default='',namespaces=NS)
+            if draft!='yes' or not upd.startswith('2026-12-26'): continue
+            hit=None
+            for k,v in DATA.items():
+             if k in title: hit=v
+            if not hit: continue
+            alt=''; edit=''
+            for l in e.findall('a:link',NS):
+             if l.get('rel')=='alternate': alt=l.get('href') or ''
+             if l.get('rel')=='edit': edit=l.get('href') or ''
+            nt,lines=hit; h=content
+            h=re.sub(r'<p[^>]*>[^<]*【PR】[^<]*</p>','',h); h=h.replace('【PR】','')
+            def cta(m):
+             tag,txt=m.group(1),m.group(2); tag=re.sub(r'\sstyle="[^"]*"','',tag)
+             return '<a'+tag+' style="display:inline-block;background:#d32f2f;color:#fff;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none;">'+txt+'</a>'
+            h=re.sub(r'<a([^>]*)>([^<]*(?:で見る|でチェック|購入する)[^<]*)</a>',cta,h)
+            nh=''.join('<p>%s</p>'%x for x in lines)+'<p>【PR】本記事にはアフィリエイトリンクを含みます。</p>'+h.lstrip()
+            cats=[c.get('term') for c in e.findall('a:category',NS) if c.get('term')]
+            catxml=''.join('<category term=%s/>'%quoteattr(clean(c)) for c in cats)
+            body='<?xml version="1.0" encoding="utf-8"?><entry xmlns="http://www.w3.org/2005/Atom" xmlns:app="http://www.w3.org/2007/app"><title>%s</title><content type="text/html">%s</content>%s<app:control><app:draft>yes</app:draft></app:control></entry>'%(escape(nt),escape(clean(nh)),catxml)
+            pr=requests.put(edit,data=body.encode('utf-8'),auth=auth,headers={'Content-Type':'application/atom+xml; charset=utf-8'},timeout=30)
+            seen+=1; ok=pr.status_code in (200,201) and nh.count('【PR】')==1 and '#d32f2f' in nh; passed+=ok
+            print('YAHOO',pr.status_code,alt,nt,'PASS' if ok else 'FAIL')
+           nxt=''
+           for l in root.findall('a:link',NS):
+            if l.get('rel')=='next': nxt=l.get('href')
+           if not nxt: break
+           url=nxt
+          print('YAHOO_TOTAL',seen,'PASS',passed)
+          PY
+          python /tmp/e.py
