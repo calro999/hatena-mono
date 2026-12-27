@@ -1,0 +1,24 @@
+name: dai-title-seo-fix4-20261227
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dai_title_seo_fix4_20261227.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: Explicit SEO titles for leftovers
+        env:
+          PLATFORM: hatena
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+        run: python dai_title_seo_fix4_20261227.py
