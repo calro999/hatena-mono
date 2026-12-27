@@ -1,0 +1,37 @@
+name: dai-title-seo-fix-20261227
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dai_title_seo_fix_20261227.yml'
+permissions:
+  contents: write
+concurrency:
+  group: dai-title-seo-fix-20261227
+  cancel-in-progress: false
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: Fix recent hatena article titles
+        env:
+          PLATFORM: hatena
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          HATENA_BLOG_ID: ${{ secrets.HATENA_BLOG_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python dai_title_seo_fix_20261227.py
+      - name: Cleanup broken title workflows
+        if: always()
+        run: |
+          git config user.name 'dai-title-seo'
+          git config user.email 'dai-title-seo@users.noreply.github.com'
+          git rm -q --ignore-unmatch .github/workflows/dai_title_seo_20261227.yml .github/workflows/dai_title_seo2_20261227.yml .github/workflows/dai_title_seo3_20261227.yml
+          git diff --cached --quiet || git commit -m 'dai: cleanup broken title workflows 20261227'
+          git push
