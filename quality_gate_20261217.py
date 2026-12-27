@@ -1459,3 +1459,39 @@ try:
             errs.append('冒頭順序:魅力3行→PRでない')
         return errs
 except Exception: pass
+
+# dai20261227: PR variants must not stay at top; opening 3 lines -> PR x1; red CTA; review0 removed
+for _w in ['電気スリッパ','トラックボール','レバーレス','アケコン','ゲームコントローラー','有線イヤホン','完全ワイヤレスイヤホン']:
+ if _w not in NOUN: NOUN.append(_w)
+_d27_apply=apply; _d27_item=apply_item; _d27_check=check
+def _d27_fix(h):
+ h=h or ''
+ h=re.sub(r'<p[^>]*>[^<]*【PR】[^<]*</p>','',h); h=h.replace('【PR】','')
+ h=re.sub(r'★0\.0（レビュー0件）','',h); h=re.sub(r'[^<。]*レビュー0件[^<。]*。','',h)
+ def _cta(m):
+  tag,txt=m.group(1),m.group(2); tag=re.sub(r'\sstyle="[^"]*"','',tag)
+  return '<a'+tag+' style="display:inline-block;background:#d32f2f;color:#fff;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none;">'+txt+'</a>'
+ h=re.sub(r'<a([^>]*)>([^<]*(?:で見る|でチェック|購入する)[^<]*)</a>',_cta,h)
+ parts=re.split(r'(</p>)',h); cnt=0; out=''
+ for i,seg in enumerate(parts):
+  out+=seg
+  if seg=='</p>':
+   prev=parts[i-1] if i else ''
+   if '<img' not in prev and len(re.sub(r'<[^>]+>','',prev).strip())>3: cnt+=1
+   if cnt==3: out+='<p>【PR】本記事にはアフィリエイトリンクを含みます。</p>'; cnt=99
+ if cnt!=99: out='<p>【PR】本記事にはアフィリエイトリンクを含みます。</p>'+out
+ return out
+def apply(t,h,cats=None,item=None):
+ t,h=_d27_apply(t,h,cats,item); return t,_d27_fix(h)
+def apply_item(it):
+ r=_d27_item(it)
+ if isinstance(r,dict) and r.get('html'): r['html']=_d27_fix(r['html'])
+ return r
+def check(t,h,cats=None,item=None):
+ e=list(_d27_check(t,h,cats,item)); tx=re.sub(r'<[^>]+>',' ',h or '')
+ if (h or '').count('【PR】')!=1: e.append('pr_count_not_1')
+ if tx.strip().startswith('【PR】'): e.append('pr_at_top')
+ if 'レビュー0件' in tx: e.append('review0')
+ if ('で見る' in tx) and '#d32f2f' not in (h or ''): e.append('cta_not_red')
+ if not any(w in (t or '') for w in NOUN): e.append('title_no_category')
+ return e
