@@ -1,0 +1,126 @@
+name: dai edit dec27
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    env:
+      HATENA_ID: ${{ secrets.HATENA_ID }}
+      HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: patch generator gate dai20261227
+        run: |
+          python3 - <<'PY'
+          p='quality_gate_20261217.py'; s=open(p,encoding='utf-8').read()
+          if 'dai20261227' not in s:
+           s+='''
+          # dai20261227: PR variants must not stay at top; opening 3 lines -> PR x1; red CTA; review0 removed
+          for _w in ['電気スリッパ','トラックボール','レバーレス','アケコン','ゲームコントローラー','有線イヤホン','完全ワイヤレスイヤホン']:
+           if _w not in NOUN: NOUN.append(_w)
+          _d27_apply=apply; _d27_item=apply_item; _d27_check=check
+          def _d27_fix(h):
+           h=h or ''
+           h=re.sub(r'<p[^>]*>[^<]*【PR】[^<]*</p>','',h); h=h.replace('【PR】','')
+           h=re.sub(r'★0\.0（レビュー0件）','',h); h=re.sub(r'[^<。]*レビュー0件[^<。]*。','',h)
+           def _cta(m):
+            tag,txt=m.group(1),m.group(2); tag=re.sub(r'\sstyle="[^"]*"','',tag)
+            return '<a'+tag+' style="display:inline-block;background:#d32f2f;color:#fff;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none;">'+txt+'</a>'
+           h=re.sub(r'<a([^>]*)>([^<]*(?:で見る|でチェック|購入する)[^<]*)</a>',_cta,h)
+           parts=re.split(r'(</p>)',h); cnt=0; out=''
+           for i,seg in enumerate(parts):
+            out+=seg
+            if seg=='</p>':
+             prev=parts[i-1] if i else ''
+             if '<img' not in prev and len(re.sub(r'<[^>]+>','',prev).strip())>3: cnt+=1
+             if cnt==3: out+='<p>【PR】本記事にはアフィリエイトリンクを含みます。</p>'; cnt=99
+           if cnt!=99: out='<p>【PR】本記事にはアフィリエイトリンクを含みます。</p>'+out
+           return out
+          def apply(t,h,cats=None,item=None):
+           t,h=_d27_apply(t,h,cats,item); return t,_d27_fix(h)
+          def apply_item(it):
+           r=_d27_item(it)
+           if isinstance(r,dict) and r.get('html'): r['html']=_d27_fix(r['html'])
+           return r
+          def check(t,h,cats=None,item=None):
+           e=list(_d27_check(t,h,cats,item)); tx=re.sub(r'<[^>]+>',' ',h or '')
+           if (h or '').count('【PR】')!=1: e.append('pr_count_not_1')
+           if tx.strip().startswith('【PR】'): e.append('pr_at_top')
+           if 'レビュー0件' in tx: e.append('review0')
+           if ('で見る' in tx) and '#d32f2f' not in (h or ''): e.append('cta_not_red')
+           if not any(w in (t or '') for w in NOUN): e.append('title_no_category')
+           return e
+          '''
+           open(p,'w',encoding='utf-8').write(s); print('PATCHED')
+          else: print('ALREADY')
+          PY
+          git config user.name dai-fix; git config user.email dai-fix@users.noreply.github.com
+          git add -A; git commit -m 'dai: gate opening3 PR1 redCTA review0' || echo nochange
+          git push || true
+      - name: edit Dec27 hatena 00-05 only
+        run: |
+          cat > /tmp/e.py <<'PY'
+          import os,re,datetime,xml.etree.ElementTree as ET,requests
+          from xml.sax.saxutils import escape,quoteattr
+          DATA={
+          0:('Type-C有線イヤホン、DAC内蔵で挿すだけ遅延のない安心感',['充電を気にせず、挿した瞬間から音に集中できる。','遅延の心配がないから、動画もゲームも気持ちいい。','小さな工夫で、毎日の音楽がぐっと安定する。']),
+          1:('充電式電気スリッパ、歩き回れる暖かさで足先ぽかぽか',['足先の冷えに悩む日でも、家の中を自由に歩き回れる。','じんわり暖かくて、デスクワーク中もほっとする。','冷え対策を、もっと気軽で続けやすいものに。']),
+          2:('ワイヤレストラックボール、狭い机でも指先だけで楽々操作',['狭い机でも、指先だけでカーソルを自在に操れる。','腕を大きく動かさないから、肩や手首が楽になる。','作業スペースの悩みを、すっきり解決してくれる。']),
+          3:('完全ワイヤレスイヤホン、約4.8gの軽さとノイキャンで快適',['軽やかな装着感で、長時間でも耳が疲れにくい。','周りの音も音楽も、場面に合わせて切り替えられる。','毎日持ち歩きたくなる、快適さがここにある。']),
+          4:('レバーレスアケコン、ボタン配置を自分好みに整える楽しさ',['入力の安定感が変わると、対戦の集中力が続く。','配置を自分好みに整える楽しさも味わえる。','一手の精度にこだわりたい人の相棒になる。']),
+          5:('スマホ用ゲームコントローラー、物理ボタンの手応えで安定',['タッチ操作だけでは物足りない日に、手応えが欲しい。','物理ボタンなら、狙った動きが決まりやすい。','スマホでのプレイが、もっと本格的に楽しくなる。'])}
+          def clean(x): return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]','',x or '')
+          hid=os.environ.get('HATENA_ID') or 'TM-net'; blog='mono-repo.hatenablog.jp'
+          auth=(hid,os.environ['HATENA_API_KEY']); NS={'a':'http://www.w3.org/2005/Atom','app':'http://www.w3.org/2007/app'}
+          url='https://blog.hatena.ne.jp/%s/%s/atom/entry'%(hid,blog); seen=edited=passed=0
+          for page in range(10):
+           r=requests.get(url,auth=auth,timeout=30); print('GET',r.status_code)
+           if r.status_code!=200: break
+           root=ET.fromstring(r.content); entries=root.findall('a:entry',NS)
+           if not entries: break
+           for e in entries:
+            pub=e.findtext('a:published',default='',namespaces=NS) or ''
+            try: dt=datetime.datetime.fromisoformat(pub.replace('Z','+00:00')).astimezone(datetime.timezone(datetime.timedelta(hours=9)))
+            except Exception: continue
+            if dt.date()!=datetime.date(2026,12,27) or dt.hour not in DATA: continue
+            content=e.findtext('a:content',default='',namespaces=NS)
+            draft=e.findtext('app:control/app:draft',default='no',namespaces=NS); alt=''; edit=''
+            for l in e.findall('a:link',NS):
+             if l.get('rel')=='alternate': alt=l.get('href')
+             if l.get('rel')=='edit': edit=l.get('href')
+            if draft=='yes': print('SKIP_DRAFT',dt,alt); continue
+            seen+=1; nt,lines=DATA[dt.hour]; h=content
+            h=re.sub(r'<p[^>]*>[^<]*【PR】[^<]*</p>','',h); h=h.replace('【PR】','')
+            h=h.replace('B1114A032600641f','電気スリッパ')
+            h=re.sub(r'★0\.0（レビュー0件）','',h); h=re.sub(r'[^<。]*レビュー0件[^<。]*。','',h)
+            h=h.replace('ゲーミン</p>','ゲーミングコントローラーです。</p>')
+            def cta(m):
+             tag,txt=m.group(1),m.group(2); tag=re.sub(r'\sstyle="[^"]*"','',tag)
+             return '<a'+tag+' style="display:inline-block;background:#d32f2f;color:#fff;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none;">'+txt+'</a>'
+            h=re.sub(r'<a([^>]*)>([^<]*(?:で見る|でチェック|購入する)[^<]*)</a>',cta,h)
+            opening=''.join('<p>%s</p>'%x for x in lines)+'<p>【PR】本記事にはアフィリエイトリンクを含みます。</p>'
+            nh=clean(opening+h.lstrip())
+            cats=[c.get('term') for c in e.findall('a:category',NS) if c.get('term')]
+            catxml=''.join('<category term=%s/>'%quoteattr(clean(c)) for c in cats)
+            body='<?xml version="1.0" encoding="utf-8"?><entry xmlns="http://www.w3.org/2005/Atom" xmlns:app="http://www.w3.org/2007/app"><title>%s</title><content type="text/html">%s</content>%s<app:control><app:draft>%s</app:draft></app:control></entry>'%(escape(nt),escape(nh),catxml,draft)
+            pr=requests.put(edit,data=body.encode('utf-8'),auth=auth,headers={'Content-Type':'application/atom+xml; charset=utf-8'},timeout=30)
+            print('PUT',dt.hour,pr.status_code,alt,nt)
+            if pr.status_code in (200,201): edited+=1
+            else: print(pr.text[:500])
+            tx=re.sub(r'<[^>]+>',' ',nh)
+            checks={'title_category':any(w in nt for w in ['イヤホン','電気スリッパ','トラックボール','アケコン','コントローラー']),'opening3_pr':nh.startswith('<p>'+lines[0]) and nh.count('【PR】')==1 and nh.index('【PR】')>nh.index(lines[2]),'red_cta':'#d32f2f' in nh,'no_review0':'レビュー0件' not in tx,'no_internal_id':'B1114' not in tx}
+            ok=all(checks.values()); passed+=ok; print('CHECK',dt.hour,'PASS' if ok else 'FAIL',checks)
+           nxt=''
+           for l in root.findall('a:link',NS):
+            if l.get('rel')=='next': nxt=l.get('href')
+           if not nxt: break
+           url=nxt
+          print('DEC27_TOTAL',seen,'EDITED',edited,'PASS',passed)
+          PY
+          python /tmp/e.py
