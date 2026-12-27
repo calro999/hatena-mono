@@ -112,33 +112,7 @@ def _candidates(cat, feats, src):
         '{need}{f1}の{cat}、{f2}まで考えられた設計',
 
 
-# --- v3: clean need variants + defensive apply (never fail generation) ---
-def _need_variants(cat):
-    base = NEEDS.get(cat) or next((v for k, v in NEEDS.items() if k in cat or cat in k), '毎日の使い勝手を良くする')
-    return [base, '選びで失敗したくない人へ', '毎日の暮らしで使う場面に', '買い替えを考えるときに', '置き場所や使い方で選ぶときに', '長く使いたい人へ', '家族みんなで使う場面に', '一人暮らしの選びに']
 
-_orig_install = install
-def install(g):
-    _orig_install(g)
-    _apply, _apply_item = g.get('apply'), g.get('apply_item')
-    def safe_apply(*args, **kwargs):
-        item = next((v for v in list(args) + list(kwargs.values()) if isinstance(v, dict)), None)
-        html = args[1] if len(args) > 1 and isinstance(args[1], str) else ''
-        try:
-            return _apply(*args, **kwargs)
-        except Exception as e:
-            print('title_seo safe_apply fallback:', e)
-            return (fix_title(args[0] if args else '', item, html), html)
-    def safe_apply_item(item=None, *args, **kwargs):
-        try:
-            return _apply_item(item, *args, **kwargs)
-        except Exception as e:
-            print('title_seo safe_apply_item fallback:', e)
-            r = dict(item) if isinstance(item, dict) else {}
-            if 'title' in r: r['title'] = fix_title(r['title'], r)
-            return r
-    if callable(_apply): g['apply'] = safe_apply
-    if callable(_apply_item): g['apply_item'] = safe_apply_item
         '{cat}の{f1}が便利、{need}活きる{f2}の工夫',
         '{f1}と{f2}を備えた{cat}、{need}使いたくなる理由',
         '{need}、{f1}と{f2}を備えた{cat}の使い心地',

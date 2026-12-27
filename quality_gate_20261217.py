@@ -881,7 +881,7 @@ def apply_item(*args,**kwargs):
  t,h,r=_prev_apply_item_dai20261224g(*args,**kwargs)
  extra=_dai_title_name_issues_20261224g(t,h,'',list(args)+list(kwargs.values()))
  return t,h,list(dict.fromkeys(list(r or [])+extra))
-assert _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。タイガーご泡火炊きJPI-S10NKの実力','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
+assert _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。タイガーご泡火炊きJPI-S10NKの特徴','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
 assert not _dai_title_name_issues_20261224g('土鍋のような甘みで、毎日のごはんが楽しみになる。','<img alt="タイガー魔法瓶 圧力IHジャー炊飯器 ご泡火炊き JPI-S10NK">')
 
 _plain=globals().get('_plain') or plain
@@ -912,7 +912,7 @@ def _dai_build_title(item, seed=''):
     src = src + ' ' + str(seed or ''); cat = _dai_category(src)
     feats = [f for f in _DAI_FEATURE if f in src][:2]
     feat = '・'.join(feats) if feats else '使いやすさにこだわった'
-    tmpl = ['{f}の{c}、毎日の使い心地がぐっと変わる理由', '選んでよかった！{f}の{c}で暮らしが整う', '{c}はここで差がつく、{f}の実力に注目', '面倒が減る！{f}の{c}が頼れるワケ', '{f}の{c}、使って実感する便利さとは', '毎日の負担を軽くする{f}の{c}の実力']
+    tmpl = ['{f}の{c}、毎日の使い心地がぐっと変わる理由', '選んでよかった！{f}の{c}で暮らしが整う', '{c}はここで差がつく、{f}の特徴に注目', '面倒が減る！{f}の{c}が頼れるワケ', '{f}の{c}、使って実感する便利さとは', '毎日の負担を軽くする{f}の{c}の特徴']
     i = int(_dai_hash.md5((src + cat).encode()).hexdigest()[:6], 16) % len(tmpl)
     return tmpl[i].format(f=feat, c=cat)[:42]
 def _dai_move_pr(h, force=False):
@@ -995,7 +995,7 @@ _DAI_NOUN += '布団乾燥機 布団クリーナー ホームベーカリー 電
 _dai_prev_bad = _dai_title_bad
 def _dai_title_bad(t):
     b = _dai_prev_bad(t); s = str(t)
-    if any(x in s for x in ('暮らしの道具','使いやすさにこだわった','毎日の使い心地がぐっと変わる理由','使って実感する便利さとは','暮らしが整う','面倒が減る！','毎日の負担を軽くする','ここで差がつく','頼れるワケ','選んでよかった','毎日の不便を解消する','毎日の使い勝手がよくなる','試して分かった便利さ','選ぶポイントを解説','新定番？','はここが違う','の実力、','をチェック','選びで外せない','使って分かった')): b.append('generic_template')
+    if any(x in s for x in ('暮らしの道具','使いやすさにこだわった','毎日の使い心地がぐっと変わる理由','使って実感する便利さとは','暮らしが整う','面倒が減る！','毎日の負担を軽くする','ここで差がつく','頼れるワケ','選んでよかった','毎日の不便を解消する','毎日の使い勝手がよくなる','試して分かった便利さ','選ぶポイントを解説','新定番？','はここが違う','の特徴、','をチェック','選びで外せない','使って分かった')): b.append('generic_template')
     if _dai_re.search(r'(したい|憧れる|気になる|苦手|不安|やわらげたい|楽しみになる|整えたい|見直したい|続けたい|変えたい)(。|！|？)?$', s): b.append('abstract_ending')
     if s.count('、') >= 2 and not any(n in s.split('、')[0] for n in _DAI_NOUN): b.append('abstract_lead')
     if any(x in s for x in ('かにの','に注目、日々の','暮らしの道具選び','暮らしの道具で日々')): b.append('broken_title')
@@ -1235,7 +1235,7 @@ def _d26b_title(t,h,item=None,existing=None):
     seed+=' '+re.sub(r'<[^>]+>',' ',h or '')[:400]
     feats=['液晶画面付き','ノイズキャンセリング','完全ワイヤレス','大容量','充電式','コードレス','折りたたみ','コンパクト','軽量','静音','防水','保温','保冷','自動','電動','ワイヤレス','高画質','省スペース','多機能','便利な機能']
     feat=next((f for f in feats if f in seed),'便利な機能')
-    cands=[feat+'で毎日が変わる！'+cat+'の実力に注目',cat+'の実力は'+feat+'、毎日がもっと楽しくなる',feat+'が光る'+cat+'で朝の支度にゆとりを',cat+'で毎日が変わる、'+feat+'の実力と機能']
+    cands=[feat+'で毎日が変わる！'+cat+'の特徴に注目',cat+'の特徴は'+feat+'、毎日がもっと楽しくなる',feat+'が光る'+cat+'で朝の支度にゆとりを',cat+'で毎日が変わる、'+feat+'の特徴と機能']
     ex=set(existing or [])
     for c in cands:
         if 24<=len(c)<=40 and c not in ex: return c
@@ -1343,7 +1343,7 @@ def check(*args, **kwargs):
         _out.append(_e)
     return _out
 # dai20261226h final
-_D26H_GENERIC=re.compile(r'(便利で毎日が変わる|毎日が変わる実力に注目|の実力に注目|自動で毎日が変わる|折りたたみで毎日が変わる|軽量で毎日が変わる|ガジェットの実力|実力に注目)')
+_D26H_GENERIC=re.compile(r'(便利で毎日が変わる|毎日が変わる実力に注目|の特徴に注目|自動で毎日が変わる|折りたたみで毎日が変わる|軽量で毎日が変わる|ガジェットの特徴|実力に注目)')
 _D26H_CATS=['布団乾燥機','ロボット掃除機','衣類スチーマー','オゾン脱臭機','パネルヒーター','ヘッドホン','ドライヤー','収納ボックス','バスタオル','マットレス','スマートウォッチ','加湿器','マウス','掃除機','ヒーター','タオル','ベッド','テーブル','ガジェット']
 _D26H_FEATS=['マット不要','シングルノズル','自動ゴミ収集','モップ洗浄','大風量','速乾','5面開き','キャスター付き','木製天板','マイクロファイバー','高反発','三つ折り','全部洗える','通話','LINE通知','心拍数','血中酸素','睡眠','大容量','ハイブリッド','小型軽量','2way','マグネット','遠赤外線','マイク付き','有線','エルゴノミクス','縦型','ワイヤレス','ダニ対策','吸水','柄付き','折りたたみ']
 def _d26h_name(item=None,html=''):
@@ -1495,3 +1495,11 @@ def check(t,h,cats=None,item=None):
  if ('で見る' in tx) and '#d32f2f' not in (h or ''): e.append('cta_not_red')
  if not any(w in (t or '') for w in NOUN): e.append('title_no_category')
  return e
+
+# dai title seo 20261227 hook
+try:
+    from title_seo_20261227 import install as _dai_seo_install
+    _dai_seo_install(globals())
+except Exception as _dai_seo_e:
+    print("title_seo install failed", _dai_seo_e)
+    raise
