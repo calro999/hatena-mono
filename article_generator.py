@@ -733,3 +733,27 @@ def _qg_validate3(self,*args,**kwargs):
     errors+=['quality_gate: '+r for r in reasons]
     return (not errors),errors
 ArticleGenerator.validate_article=_qg_validate3
+
+# --- dai v29 20261229: Rakuten generation-side title (no template/truncation/>42) ---
+try:
+    import title_seo_20261227 as _ts29
+    _v29_orig_generate_title = ArticleGenerator.generate_title
+    def _v29_generate_title(self, product, *a, **k):
+        try: return _ts29.build_title(product)
+        except Exception as e:
+            print('dai_v29 generate_title fallback:',e)
+            return _ts29.fix_title(_v29_orig_generate_title(self,product,*a,**k),product)
+    ArticleGenerator.generate_title = _v29_generate_title
+    for _name in ('generate_article','generate_comparison_article'):
+        _orig = getattr(ArticleGenerator,_name,None)
+        if callable(_orig) and not getattr(_orig,'_dai_v29_wrapped',False):
+            def _wrap(_orig=_orig):
+                def _inner(self, product=None, *a, **k):
+                    r=_orig(self,product,*a,**k) if product is not None else _orig(self,*a,**k)
+                    if isinstance(r,dict) and r.get('title'):
+                        r=dict(r); r['title']=_ts29.fix_title(r['title'],product or r)
+                    return r
+                _inner._dai_v29_wrapped=True; return _inner
+            setattr(ArticleGenerator,_name,_wrap())
+except Exception as _e:
+    print('dai_v29 article_generator patch skipped:',_e)

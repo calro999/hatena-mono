@@ -389,3 +389,141 @@ def install(g):
             _inner._dai_wrapped_v4 = True
             return _inner
         g[_name] = _wrap()
+
+# --- dai v29 20261229: fix apply/apply_item arity + Rakuten title template/truncation/>42 ---
+_v29_prev_issues = title_issues
+_V29_TEMPLATE = ('選ぶ決め手になる理由','見逃せない魅力','差がつく使い心地','頼れる一台の魅力','使いたくなる理由','考えられた設計','活きる','の工夫','選びで迷ったら','注目したい','確認したい仕様','比べたい','の魅力','が便利','のポイント','選び方のポイント','使い方の工夫','比較したい仕様','日常での活かし方','置き場所の考え方','家族で使う場面','一人で使う場面','季節ごとの使い方','失敗しない選び方','おすすめ','ランキング','徹底比較','実力','話題','レビュー','暮らしが整う','面倒が減る','手放せない')
+try:
+    CATS = list(CATS) + [c for c in ('加湿器','除湿機','空気清浄機','電気ケトル','掃除機','炊飯器','電子レンジ','トースター','コーヒーメーカー','ホットプレート','扇風機','サーキュレーター','ヒーター','電気毛布','布団圧縮袋','圧縮袋','枕','布団','収納ケース','電動歯ブラシ','ランタン','抱っこ紐','自動給水器','除雪機','電熱ベスト') if c not in CATS]
+    FEATS = list(FEATS) + [f for f in ('超音波','上部給水','自動湿度調節','UV除菌','ワンプッシュ','空焚き防止','自動電源OFF','大容量','静音','軽量','コンパクト','折りたたみ','防水','抗菌','防臭','充電式','コードレス','タイマー','温度調節','除菌','消臭','省エネ','手押し型','除雪幅') if f not in FEATS]
+    BANNED = tuple(BANNED) + tuple(b for b in _V29_TEMPLATE if b not in BANNED)
+    NEEDS.update({'加湿器':'乾燥する部屋の湿度を整えたい家庭に','電気ケトル':'朝の飲み物や調理を手早く済ませたい家庭に','布団圧縮袋':'季節の布団を省スペースでしまいたい家庭に','圧縮袋':'衣類や布団の収納場所を減らしたい家庭に','空気清浄機':'花粉やほこりが気になる部屋に','掃除機':'毎日の床掃除を手軽に済ませたい家庭に','炊飯器':'毎日のご飯をおいしく炊きたい家庭に','除雪機':'駐車場の雪かきを楽にしたい家庭に','枕':'首や肩に合う高さで眠りたい人に','布団':'寒い夜も暖かく眠りたい家庭に'})
+except Exception:
+    pass
+def title_issues(title, *args, **kwargs):
+    t = str(title or '').strip()
+    iss = list(_v29_prev_issues(t, *args, **kwargs))
+    if any(b in t for b in _V29_TEMPLATE): iss.append('title_template_phrase')
+    if t.endswith(('の','に','へ','と','や','は','が','を','も','で','・','、','｜','|','ー','…','...','(','（','【')): iss.append('title_truncated_end')
+    if '…' in t or '...' in t: iss.append('title_ellipsis_truncation')
+    for a,b in (('(',')'),('（','）'),('【','】'),('「','」')):
+        if t.count(a) != t.count(b): iss.append('title_unbalanced_bracket')
+    if len(t) > 42: iss.append('title_over_42')
+    return list(dict.fromkeys(iss))
+def _v29_feats(src, cat):
+    out=[]
+    for f in _features(src, cat):
+        if f and f not in cat and cat not in f and f not in out and not any(b in f for b in BRANDS): out.append(f)
+    if len(out) < 2:
+        clean = re.sub(r'【[^】]*】|\[[^\]]*\]', ' ', src)
+        for tok in re.split(r'[\s　|｜/／・,、。:：;；()（）]+', clean):
+            tok=tok.strip('!！?？')
+            if 2 <= len(tok) <= 9 and tok not in out and tok not in cat and not MODEL_RE.search(tok) and not any(x in tok for x in ('送料','無料','SALE','セール','クーポン','ポイント','楽天','Yahoo','ランキング','大感謝','あす楽','円','PR')) and not any(b in tok for b in BRANDS):
+                out.append(tok)
+            if len(out) >= 6: break
+    return out
+def build_title(*args, **kwargs):
+    src, existing = _source(args, kwargs)
+    cat = _category(src)
+    feats = _v29_feats(src, cat)
+    needs=[]
+    for n in _need_variants(cat):
+        n=str(n).strip()
+        if n and n not in needs and not any(b in n for b in _V29_TEMPLATE): needs.append(n)
+    if not needs: needs=['毎日の使い勝手を良くしたい家庭に']
+    seed = int(hashlib.md5((src+cat).encode()).hexdigest()[:6],16)
+    cands=[]
+    pairs = list(itertools.permutations(feats[:6],2)) if len(feats)>=2 else [(feats[0],'')] if feats else [('使い勝手','')]
+    for i in range(max(len(pairs),1)*max(len(needs),1)*4):
+        f1,f2 = pairs[(seed+i)%len(pairs)]
+        need = needs[(seed+i//max(len(pairs),1))%len(needs)]
+        pats=[f'{need}、{f1}と{f2}の{cat}' if f2 else f'{need}、{f1}の{cat}', f'{f1}・{f2}の{cat}、{need}' if f2 else f'{f1}の{cat}、{need}', f'{cat}は{f1}と{f2}、{need}' if f2 else f'{cat}は{f1}、{need}', f'{need}選ぶ{cat}、{f1}と{f2}' if f2 else f'{need}選ぶ{cat}、{f1}']
+        t=pats[(seed+i)%len(pats)].strip(' 、')
+        if t not in cands: cands.append(t)
+    for t in cands:
+        if 24 <= len(t) <= 42 and not title_issues(t, {'title':src,'existing_titles':existing}): return t
+    # shorter complete forms: drop whole need/feature, never slice mid-word
+    for f1 in (feats[:4] or ['使い勝手']):
+        for need in needs:
+            for t in (f'{need}、{f1}の{cat}', f'{f1}の{cat}、{need}', f'{cat}、{f1}と{need}'):
+                if 24 <= len(t) <= 42 and not title_issues(t, {'title':src,'existing_titles':existing}): return t
+    for t in sorted(cands, key=lambda x: abs(len(x)-34)):
+        if len(t) <= 42 and not [x for x in title_issues(t, {'title':src,'existing_titles':existing}) if x not in ('title_length',)]: return t
+    return f'{cat}、{needs[0]}'
+def fix_title(title=None, *args, **kwargs):
+    t=str(title or '').strip()
+    if t and not title_issues(t, *args, **kwargs): return t
+    return build_title(t, *args, **kwargs)
+def install(g):
+    if g.get('_dai_v29_20261229'): return
+    g['_dai_v29_20261229']=True
+    orig_apply = g.get('_d27_apply') or g.get('apply')
+    orig_item = g.get('_d27_item') or g.get('apply_item')
+    orig_check = g.get('_d27_check') or g.get('check') or g.get('gate_reasons') or g.get('gate')
+    def parse(args, kwargs):
+        title=args[0] if args else kwargs.get('title','')
+        html=args[1] if len(args)>1 and isinstance(args[1],str) else kwargs.get('html','') or ''
+        item=kwargs.get('item'); existing=kwargs.get('existing_titles') or kwargs.get('existing') or kwargs.get('recent_titles') or kwargs.get('recent')
+        for v in list(args[2:])+list(kwargs.values()):
+            if isinstance(v,dict) and item is None: item=v
+            elif isinstance(v,(list,tuple)) and existing is None: existing=list(v)
+        return title,html,item,existing
+    def norm(r,title,html,item,existing):
+        if isinstance(r,dict):
+            t=r.get('title',title); h=r.get('html',r.get('content',html)); reasons=r.get('reasons',[])
+        elif isinstance(r,(list,tuple)) and len(r)>=3: t,h,reasons=r[0],r[1],list(r[2] or [])
+        elif isinstance(r,(list,tuple)) and len(r)==2: t,h,reasons=r[0],r[1],[]
+        elif isinstance(r,str): t,h,reasons=r,html,[]
+        else: t,h,reasons=title,html,[]
+        if not isinstance(h,str): h=html
+        t=fix_title(t,item,html,{'existing_titles':existing or []})
+        reasons=[x for x in reasons if not str(x).startswith('title')]
+        reasons += [x for x in title_issues(t,item,html,{'existing_titles':existing or []}) if x not in reasons]
+        return t,h,reasons
+    def try_calls(fn, variants):
+        last=None
+        if not callable(fn): return None
+        for v in variants:
+            try: return fn(*v)
+            except Exception as e: last=e
+        print('dai_v29 orig call fallback:',last)
+        return None
+    def apply_fn(*args,**kwargs):
+        title,html,item,existing=parse(args,kwargs)
+        r=try_calls(orig_apply,[(title,html,existing,item),(title,html,item,existing),(title,html,existing),(title,html,item),(title,html)])
+        return norm(r if r is not None else (title,html,[]),title,html,item,existing)
+    def apply_item_fn(*args,**kwargs):
+        if len(args)==1 and isinstance(args[0],dict) and not kwargs:
+            d=dict(args[0]); d['title']=fix_title(d.get('title'),d); return d
+        title,html,item,existing=parse(args,kwargs)
+        r=try_calls(orig_item,[(title,html,item,existing),(title,html,existing,item),(title,html,item),(title,html)])
+        if r is None: return apply_fn(title,html,existing,item)
+        return norm(r,title,html,item,existing)
+    def check_fn(*args,**kwargs):
+        title,html,item,existing=parse(args,kwargs)
+        r=try_calls(orig_check,[(title,html,item,existing),(title,html,existing,item),(title,html,item),(title,html,existing),(title,html),(title,)])
+        reasons=list(r) if isinstance(r,(list,tuple)) else []
+        reasons=[x for x in reasons if not str(x).startswith('title')]
+        reasons += [x for x in title_issues(title,item,html,{'existing_titles':existing or []}) if x not in reasons]
+        return reasons
+    g['apply']=apply_fn; g['apply_item']=apply_item_fn; g['check']=check_fn; g['gate']=check_fn; g['gate_reasons']=check_fn
+    g['fix_title']=lambda title=None,*a,**k: fix_title(title,*a,**k)
+    g['build_title']=lambda *a,**k: build_title(*a,**k)
+    g['catch_copy']=lambda *a,**k: build_title(*a,**k)
+    g['_dai_build_title']=lambda *a,**k: build_title(*a,**k)
+    g['title_issues']=lambda title=None,*a,**k: title_issues(title,*a,**k)
+    g['seo_title_issues']=title_issues; g['seo_build_title']=build_title
+    for name,fn in list(g.items()):
+        ln=name.lower()
+        if not callable(fn) or isinstance(fn,type) or getattr(fn,'_dai_v29_wrapped',False): continue
+        if any(x in ln for x in ('reservation','travel','yoyaku','bluesky','tweet','sns')): continue
+        if 'title' in ln and any(v in ln for v in ('generate','build','make','create','catch','seo','fix')) and name not in ('fix_title','build_title','catch_copy','title_issues','seo_build_title'):
+            def wrap(fn=fn):
+                def inner(*a,**k):
+                    r=fn(*a,**k)
+                    if isinstance(r,str) and r: return fix_title(r,*a,**k)
+                    if isinstance(r,dict) and 'title' in r:
+                        r=dict(r); r['title']=fix_title(r['title'],r,*a,**k)
+                    return r
+                inner._dai_v29_wrapped=True; return inner
+            g[name]=wrap()
