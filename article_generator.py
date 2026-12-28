@@ -219,7 +219,7 @@ class ArticleGenerator:
                 out.extend(_flat(x) if isinstance(x, str) and x.strip().startswith("[") else [str(x)])
             return [x for x in out if x and x.strip()]
         if llm_title and not _re.search(r"[0-9,]+円|20\\d\\d[-/年]", llm_title) and len(llm_title) >= 12:
-            product["generated_title"] = llm_title[:80]
+            product["generated_title"] = llm_title
         def esc(s):
             s=str(s or '');s='。'.join(_flat(s)) if s.strip().startswith('[') else s
             return _html.escape(str(s or ""))
@@ -757,3 +757,33 @@ try:
             setattr(ArticleGenerator,_name,_wrap())
 except Exception as _e:
     print('dai_v29 article_generator patch skipped:',_e)
+
+# --- dai v29f 20261229: review title/html clean + traceback diagnostic ---
+try:
+    import title_seo_20261227 as _ts29f, traceback as _tb29f
+    _v29f_prev_root = globals().get('_root_fix_20261217')
+    if callable(_v29f_prev_root):
+        def _root_fix_20261217(title, html, product=None, price=None):
+            t,h=_v29f_prev_root(title,html,product,price)
+            return _ts29f.fix_title(t,product), _ts29f._v29b_clean_html(h)
+    for _name in ('generate_review_article','generate_verified_article','generate_article','generate_comparison_article'):
+        _orig=getattr(ArticleGenerator,_name,None)
+        if callable(_orig) and not getattr(_orig,'_dai_v29f_wrapped',False):
+            def _wrap(_orig=_orig,_name=_name):
+                def _inner(self, product=None, *a, **k):
+                    try:
+                        r=_orig(self,product,*a,**k) if product is not None else _orig(self,*a,**k)
+                    except BaseException:
+                        print('dai_v29f',_name,'raised:'); _tb29f.print_exc(); raise
+                    if isinstance(r,dict):
+                        r=dict(r)
+                        if r.get('title'): r['title']=_ts29f.fix_title(r['title'],product or r)
+                        if r.get('generated_title'): r['generated_title']=_ts29f.fix_title(r['generated_title'],product or r)
+                        for kk in ('html','content','body'):
+                            if isinstance(r.get(kk),str): r[kk]=_ts29f._v29b_clean_html(r[kk])
+                    print('dai_v29f',_name,'returned',type(r).__name__, (r.get('title') or r.get('generated_title')) if isinstance(r,dict) else '')
+                    return r
+                _inner._dai_v29f_wrapped=True; return _inner
+            setattr(ArticleGenerator,_name,_wrap())
+except Exception as _e29f:
+    print('dai_v29f patch skipped:',_e29f)

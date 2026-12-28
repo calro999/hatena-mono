@@ -289,7 +289,7 @@ def main():
             _repair_try += 1
             if len(_cand_title) < 40:
                 pass  # dai_v29e removed title template suffix
-            _cand_title = _cand_title[:60]
+            _cand_title = _cand_title
             print(f'タイトル修正して再検証 {_repair_try}: {_cand_title}')
             _ok, _errs = article_gen.validate_article(title=_cand_title, html_content=article_content, item=target_item, categories=categories, existing_titles=recent_titles)
             if _ok:
