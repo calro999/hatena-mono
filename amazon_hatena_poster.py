@@ -133,7 +133,7 @@ def main():
                         items.append({
                             "asin": it.get("itemCode", ""),
                             "title": name,
-                            "clean_title": name[:45],
+                            "clean_title": name,
                             "brand": __import__("quality_rules").extract_brand(name), "shop_name": it.get("shopName", ""),
                             "model": "",
                             "price": f"￥{int(price_val):,}" if price_val else "",

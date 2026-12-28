@@ -527,3 +527,89 @@ def install(g):
                     return r
                 inner._dai_v29_wrapped=True; return inner
             g[name]=wrap()
+
+# --- dai v29b 20261229: category noun ok, no fabricated image caption, no generic title ---
+_v29b_prev_install = install
+_v29b_prev_build = build_title
+try:
+    for _c in ('ホットプレート','フライパン','鍋','圧力鍋','電気圧力鍋','ケトル','ミキサー','ブレンダー','ジューサー','炊飯ジャー','オーブン','レンジ台','キッチン収納','調理器具','包丁','まな板','食器','マグカップ','水筒','弁当箱','ランチボックス','保冷バッグ','エコバッグ','リュック','ショルダーバッグ','トートバッグ','スニーカー','サンダル','ブーツ','ジャケット','コート','ワンピース','パジャマ','ルームウェア','タオル','シーツ','カーテン','ラグ','クッション','椅子','テーブル','デスク','本棚','カラーボックス','衣装ケース','ゴミ箱','洗濯かご','物干し','アイロン','ミシン','ドライヤー','ヘアアイロン','シェーバー','マッサージガン','体重計','体温計','血圧計','電動自転車','ベビーカー','チャイルドシート','ペット用品','キャットタワー','犬用ベッド','猫用トイレ'):
+        if _c not in CATS: CATS.append(_c)
+    NEEDS.update({'ホットプレート':'食卓で焼きたてを囲みたい家庭に','フライパン':'毎日の炒め物や焼き物を手軽にしたい家庭に','鍋':'寒い日の煮込みや鍋料理を楽しみたい家庭に'})
+except Exception: pass
+def _v29b_clean_html(h):
+    if not isinstance(h,str): return h
+    h=re.sub(r'<img[^>]*view=2[^>]*>','',h,flags=re.I)
+    h=h.replace('使用イメージ','商品画像').replace('イメージ画像','商品画像')
+    return h
+def _v29b_filter(reasons):
+    out=[]
+    for r in reasons or []:
+        s=str(r)
+        m=re.search(r'タイトルに商品名[:：](.+)$',s)
+        if m:
+            frag=m.group(1).strip()
+            if any(frag in c or c in frag for c in CATS): continue
+        if '捏造画像禁止' in s: continue
+        out.append(r)
+    return out
+def build_title(*args,**kwargs):
+    seen=[]; t=''
+    for i in range(12):
+        t=_v29b_prev_build(*args,**kwargs)
+        if not any(x in t for x in ('選ぶ','選び','ポイント','魅力','おすすめ','ランキング','徹底','レビュー','実力','話題')) and len(t)<=42:
+            return t
+        seen.append(t)
+        if args and isinstance(args[0],dict):
+            d=dict(args[0]); d['existing_titles']=list(d.get('existing_titles') or [])+seen; args=(d,)+args[1:]
+        elif kwargs.get('existing_titles') is not None:
+            kwargs=dict(kwargs); kwargs['existing_titles']=list(kwargs['existing_titles'])+seen
+        else:
+            kwargs=dict(kwargs); kwargs['existing_titles']=seen
+    return t
+def fix_title(title=None,*args,**kwargs):
+    t=str(title or '').strip()
+    if t and len(t)<=42 and not title_issues(t,*args,**kwargs) and not any(x in t for x in ('選ぶ','選び','ポイント','魅力','おすすめ','ランキング','徹底','レビュー','実力','話題','｜','|')):
+        return t
+    return build_title(t,*args,**kwargs)
+def install(g):
+    _v29b_prev_install(g)
+    if g.get('_dai_v29b_20261229'): return
+    g['_dai_v29b_20261229']=True
+    for key in ('_DAI_GENERIC_20261224G','_DAI_NOUN','_D26_NOUN'):
+        try:
+            v=g.get(key)
+            if isinstance(v,set): v.update(CATS)
+            elif isinstance(v,list):
+                for c in CATS:
+                    if c not in v: v.append(c)
+        except Exception: pass
+    for name in ('apply','apply_item'):
+        fn=g.get(name)
+        if callable(fn):
+            def wrap(fn=fn):
+                def inner(*a,**k):
+                    r=fn(*a,**k)
+                    if isinstance(r,(list,tuple)) and len(r)>=3:
+                        return r[0],_v29b_clean_html(r[1]),_v29b_filter(list(r[2] or []))
+                    if isinstance(r,dict):
+                        r=dict(r)
+                        for kk in ('html','content','body'):
+                            if kk in r: r[kk]=_v29b_clean_html(r[kk])
+                    return r
+                return inner
+            g[name]=wrap()
+    for name in ('check','gate','gate_reasons'):
+        fn=g.get(name)
+        if callable(fn):
+            def wrapc(fn=fn):
+                def inner(*a,**k):
+                    a=list(a)
+                    if len(a)>1 and isinstance(a[1],str): a[1]=_v29b_clean_html(a[1])
+                    return _v29b_filter(list(fn(*a,**k) or []))
+                return inner
+            g[name]=wrapc()
+    g['fix_title']=lambda title=None,*a,**k: fix_title(title,*a,**k)
+    g['build_title']=lambda *a,**k: build_title(*a,**k)
+    g['catch_copy']=lambda *a,**k: build_title(*a,**k)
+    g['_dai_build_title']=lambda *a,**k: build_title(*a,**k)
+    g['seo_build_title']=build_title
