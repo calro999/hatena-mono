@@ -282,7 +282,7 @@ def main():
             _noun = str(target_item.get('keyword') or target_item.get('category') or '暮らしのアイテム').split('・')[0].split('/')[0].strip() or '暮らしのアイテム'
             try:
                 import title_seo_20261227 as _ts29g
-                _templates=[_ts29g.build_title(target_item, {'existing_titles': list(recent_titles)+[title]+[f'dai29h-{i}' for i in range(_i)]}) for _i in range(8)]
+                _templates=_ts29g.build_titles(target_item, list(recent_titles)+[title], 8)
             except Exception as _e29g:
                 print('dai_v29g title repair fallback:',_e29g); _templates=[]
             _cand_title = _templates[_repair_try % len(_templates)] if _templates else title

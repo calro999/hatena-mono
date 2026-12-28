@@ -613,3 +613,60 @@ def install(g):
     g['catch_copy']=lambda *a,**k: build_title(*a,**k)
     g['_dai_build_title']=lambda *a,**k: build_title(*a,**k)
     g['seo_build_title']=build_title
+
+# --- dai v29l 20261229: concrete Rakuten title, 24-42, no template/truncation ---
+try:
+    for _f in ('セラミックコート鍋','無段階調整','プレート2種','最大250℃','平面プレート','たこ焼きプレート','焼肉プレート','コンパクト','一人用','超音波','上部給水','自動湿度調節','UV除菌','ワンプッシュ','空焚き防止','自動電源OFF','大容量','静音'):
+        if _f not in FEATS: FEATS.append(_f)
+except Exception: pass
+_V29L_BAD = ('長く使いたい','人へ','引っ越し','入学','祝い','プレゼント','ギフト','選び方','使う前の確認','失敗しない','後悔しない','暮らし','快適','おすすめ','ランキング','家族みんな','買い替え','場面','ポイント','魅力','徹底','レビュー','実力','話題','公式','特典','限定','%','OFF','セール','クーポン','送料','無料','メッセージカード','対応','おしゃれ','置き場所','使い方で選ぶ','ときに','選ぶとき')
+def _v29l_feats(src,cat):
+    out=[]
+    for f in _v29_feats(src,cat):
+        f=str(f).strip()
+        if f and not any(x in f for x in _V29L_BAD) and not re.search(r'[0-9０-９]+[%％]',f) and f not in out: out.append(f)
+    for m in re.findall(r'(最大[0-9]+℃|[0-9]+(?:\.[0-9]+)?[LlＬ]|[0-9]+(?:\.[0-9]+)?kg|[0-9]+人用|プレート[0-9]+種|無段階調整|温度調節|セラミックコート鍋|平面プレート|たこ焼きプレート|焼肉プレート)',src):
+        if m not in out: out.append(m)
+    return out
+def _v29l_need(n):
+    n=str(n).strip()
+    for a,b in (('家庭に','家庭向け'),('人に','人向け'),('部屋に','部屋向け'),('キッチンに','キッチン向け')):
+        if n.endswith(a): n=n[:-len(a)]+b
+    return n
+def build_title(*args,**kwargs):
+    src,existing=_source(args,kwargs); cat=_category(src); feats=_v29l_feats(src,cat); needs=[]
+    for n in _need_variants(cat):
+        n=_v29l_need(n)
+        if n and not any(x in n for x in _V29L_BAD) and not n.endswith(('に','へ','の','と','や')) and n not in needs: needs.append(n)
+    if cat=='ホットプレート': needs=['食卓で焼きたてを囲みたい家庭向け','一人分の焼肉や鍋を手軽に楽しみたい家庭向け','週末の食卓で焼肉やたこ焼きを楽しみたい家庭向け']+needs
+    if not needs: needs=[f'{cat}の使い勝手を確かめたい家庭向け']
+    seed=int(hashlib.md5((src+cat+str(len(existing or []))).encode()).hexdigest()[:6],16)
+    pairs=list(itertools.permutations(feats[:7],2)) if len(feats)>=2 else [(feats[0],'')] if feats else [('使い勝手','')]
+    cands=[]
+    for i in range(300):
+        f1,f2=pairs[(seed+i)%len(pairs)]; need=needs[(seed+i//len(pairs))%len(needs)]
+        pats=[f'{need}、{f1}と{f2}の{cat}' if f2 else f'{need}、{f1}の{cat}',f'{f1}・{f2}の{cat}、{need}' if f2 else f'{f1}の{cat}、{need}',f'{cat}は{f1}と{f2}、{need}' if f2 else f'{cat}は{f1}、{need}']
+        t=pats[(seed+i)%len(pats)]
+        if t not in cands: cands.append(t)
+    for t in cands:
+        if 24<=len(t)<=42 and t not in (existing or []) and not title_issues(t,{'title':src,'existing_titles':existing}) and not any(x in t for x in _V29L_BAD): return t
+    for t in cands:
+        if 24<=len(t)<=42 and not any(x in t for x in _V29L_BAD): return t
+    f=feats[0] if feats else '使い勝手'; return f'{needs[0]}、{f}の{cat}'
+def build_titles(item, existing=None, n=8):
+    out=[]; ex=list(existing or [])
+    for i in range(n*3):
+        t=build_title(item,{'existing_titles':ex+out})
+        if t not in out: out.append(t)
+        if len(out)>=n: break
+    return out
+def fix_title(title=None,*args,**kwargs):
+    t=str(title or '').strip()
+    if t and 24<=len(t)<=42 and not title_issues(t,*args,**kwargs) and not any(x in t for x in _V29L_BAD): return t
+    return build_title(t,*args,**kwargs)
+_v29l_prev_install=install
+def install(g):
+    _v29l_prev_install(g)
+    g['build_title']=lambda *a,**k: build_title(*a,**k); g['build_titles']=build_titles
+    g['fix_title']=lambda title=None,*a,**k: fix_title(title,*a,**k)
+    g['catch_copy']=lambda *a,**k: build_title(*a,**k); g['_dai_build_title']=lambda *a,**k: build_title(*a,**k); g['seo_build_title']=build_title
