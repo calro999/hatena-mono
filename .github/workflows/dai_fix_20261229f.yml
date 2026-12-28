@@ -1,0 +1,84 @@
+name: dai_fix_20261229f
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/dai_fix_20261229f.yml']
+permissions: {contents: write}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: true}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: patch remaining template and truncation
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          # amazon_hatena_poster: _templates repair + [:60] truncation
+          p=pathlib.Path('amazon_hatena_poster.py'); s=p.read_text(encoding='utf-8')
+          pat=re.compile(r"( +)_templates = \[.*?\n\1\]",re.S)
+          def repl(m):
+              ind=m.group(1)
+              return (ind+"try:\n"+ind+"    import title_seo_20261227 as _ts29f\n"+ind+"    _templates=[_ts29f.build_title(item, {'existing_titles': list(existing_titles)+[title]})]\n"+ind+"except Exception as _e29f:\n"+ind+"    print('dai_v29f title repair fallback:',_e29f); _templates=[]")
+          s,n=pat.subn(repl,s); print('_templates replaced',n)
+          s=s.replace('_cand_title[:60]','_cand_title').replace('_cand_title[:42]','_cand_title')
+          p.write_text(s,encoding='utf-8')
+          # article_generator append layer
+          AG=r'''
+          # --- dai v29f 20261229: review title/html clean + traceback diagnostic ---
+          try:
+              import title_seo_20261227 as _ts29f, traceback as _tb29f
+              _v29f_prev_root = globals().get('_root_fix_20261217')
+              if callable(_v29f_prev_root):
+                  def _root_fix_20261217(title, html, product=None, price=None):
+                      t,h=_v29f_prev_root(title,html,product,price)
+                      return _ts29f.fix_title(t,product), _ts29f._v29b_clean_html(h)
+              for _name in ('generate_review_article','generate_verified_article','generate_article','generate_comparison_article'):
+                  _orig=getattr(ArticleGenerator,_name,None)
+                  if callable(_orig) and not getattr(_orig,'_dai_v29f_wrapped',False):
+                      def _wrap(_orig=_orig,_name=_name):
+                          def _inner(self, product=None, *a, **k):
+                              try:
+                                  r=_orig(self,product,*a,**k) if product is not None else _orig(self,*a,**k)
+                              except BaseException:
+                                  print('dai_v29f',_name,'raised:'); _tb29f.print_exc(); raise
+                              if isinstance(r,dict):
+                                  r=dict(r)
+                                  if r.get('title'): r['title']=_ts29f.fix_title(r['title'],product or r)
+                                  if r.get('generated_title'): r['generated_title']=_ts29f.fix_title(r['generated_title'],product or r)
+                                  for kk in ('html','content','body'):
+                                      if isinstance(r.get(kk),str): r[kk]=_ts29f._v29b_clean_html(r[kk])
+                              print('dai_v29f',_name,'returned',type(r).__name__, (r.get('title') or r.get('generated_title')) if isinstance(r,dict) else '')
+                              return r
+                          _inner._dai_v29f_wrapped=True; return _inner
+                      setattr(ArticleGenerator,_name,_wrap())
+          except Exception as _e29f:
+              print('dai_v29f patch skipped:',_e29f)
+          '''
+          p=pathlib.Path('article_generator.py'); s=p.read_text(encoding='utf-8')
+          # generation-side truncation fixes (whole words, no mid-word cut)
+          s=s.replace('llm_title[:80]','llm_title')
+          if 'dai v29f 20261229' not in s: s=s.rstrip()+'\n'+AG
+          p.write_text(s,encoding='utf-8')
+          print('patched article_generator')
+          PY
+      - name: self test
+        run: |
+          pip install -q -r requirements.txt || true
+          python -m py_compile amazon_hatena_poster.py article_generator.py title_seo_20261227.py quality_gate_20261217.py draft_poster.py
+          if grep -n "選びで失敗しない" amazon_hatena_poster.py; then exit 1; else echo template-gone; fi
+          python - <<'PY'
+          import title_seo_20261227 as ts
+          it={'itemName':'ホットプレート 鍋 コンパクト プレート2種 セラミックコート鍋 一人用 焼肉 最大250℃ 無段階調整','search_keyword':'ホットプレート','itemPrice':14850,'itemUrl':'https://example.com/'}
+          t=ts.build_title(it); print(len(t),t); assert 24<=len(t)<=42
+          from article_generator import ArticleGenerator
+          print('methods',hasattr(ArticleGenerator,'generate_review_article'))
+          print('dai_v29f ok')
+          PY
+      - name: commit
+        run: |
+          git config user.name "dai-v29f"; git config user.email "dai-v29f@example.com"
+          git add amazon_hatena_poster.py article_generator.py
+          if git diff --cached --quiet; then echo no-change; else git commit -m "dai: fix remaining Rakuten title template truncation in review flow"; git pull --rebase --autostash origin main; git push; fi
