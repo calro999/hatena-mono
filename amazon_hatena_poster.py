@@ -284,7 +284,7 @@ def main():
             _cand_title = _templates[_repair_try]
             _repair_try += 1
             if len(_cand_title) < 40:
-                _cand_title += '｜価格と特徴を比べて納得して選ぶための詳しい解説'
+                pass  # dai_v29e removed title template suffix
             _cand_title = _cand_title[:60]
             print(f'タイトル修正して再検証 {_repair_try}: {_cand_title}')
             _ok, _errs = article_gen.validate_article(title=_cand_title, html_content=article_content, item=target_item, categories=categories, existing_titles=recent_titles)
