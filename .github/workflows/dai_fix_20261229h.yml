@@ -1,0 +1,27 @@
+name: dai_fix_20261229h
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/dai_fix_20261229h.yml']
+permissions: {contents: write}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: true}
+      - name: fix repair variables
+        run: |
+          python - <<'PY'
+          import pathlib
+          p=pathlib.Path('amazon_hatena_poster.py'); s=p.read_text(encoding='utf-8')
+          s=s.replace("_templates=[_ts29g.build_title(item, {'existing_titles': list(existing_titles)+[title]})]", "_templates=[_ts29g.build_title(target_item, {'existing_titles': list(recent_titles)+[title]+[f'dai29h-{i}' for i in range(_i)]}) for _i in range(8)]")
+          s=s.replace('_cand_title = _templates[_repair_try]', '_cand_title = _templates[_repair_try % len(_templates)] if _templates else title')
+          # other repair block (templates=) may reference existing_titles/item
+          s=s.replace("templates=[_ts29b.build_title(item, {'existing_titles': list(existing_titles)+[title]})]", "templates=[_ts29b.build_title(target_item, {'existing_titles': list(recent_titles)+[title]})]")
+          p.write_text(s,encoding='utf-8'); print('patched')
+          PY
+          python -m py_compile amazon_hatena_poster.py
+          git config user.name "dai-v29h"; git config user.email "dai-v29h@example.com"
+          git add amazon_hatena_poster.py
+          if git diff --cached --quiet; then echo no-change; else git commit -m "dai: fix title repair variables and index"; git pull --rebase --autostash origin main; git push; fi
