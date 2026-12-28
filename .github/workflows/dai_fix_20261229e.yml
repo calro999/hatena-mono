@@ -1,0 +1,27 @@
+name: dai_fix_20261229e
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/dai_fix_20261229e.yml']
+permissions: {contents: write, actions: write}
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: true}
+      - name: neutralize template suffix then rerun b
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          p=pathlib.Path('amazon_hatena_poster.py'); s=p.read_text(encoding='utf-8')
+          s2=re.sub(r"^( *)_cand_title \+= '[^']*価格と特徴を比べて[^']*'.*$", r"\1pass  # dai_v29e removed title template suffix", s, flags=re.M)
+          print('changed',s2!=s); p.write_text(s2,encoding='utf-8')
+          PY
+          python -m py_compile amazon_hatena_poster.py
+          if grep -n "価格と特徴を比べて" amazon_hatena_poster.py; then echo still-template; else echo template-gone; fi
+          git config user.name "dai-v29e"; git config user.email "dai-v29e@example.com"
+          git add amazon_hatena_poster.py
+          if git diff --cached --quiet; then echo no-change; else git commit -m "dai: remove Rakuten title template suffix over 42"; git pull --rebase --autostash origin main; git push; fi
+          gh workflow run dai_fix_20261229b.yml --ref main
