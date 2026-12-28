@@ -280,7 +280,11 @@ def main():
         _repair_try = 0
         while (not passed) and _repair_try < 8 and any('タイトル' in str(_e) for _e in (val_errors or [])):
             _noun = str(target_item.get('keyword') or target_item.get('category') or '暮らしのアイテム').split('・')[0].split('/')[0].strip() or '暮らしのアイテム'
-            _templates = [f'{_noun}選びで失敗しないための使い勝手とお手入れのポイント', f'{_noun}の使い勝手を比べる、毎日の暮らしに合う選び方ガイド', f'{_noun}を長く快適に使うためのサイズと素材の見極め方解説', f'{_noun}購入前に確認したい機能と価格、設置場所のチェック', f'{_noun}の手入れしやすさと耐久性を見て選ぶための基礎知識', f'{_noun}で暮らしを整える、用途に合わせた形と容量の選び方', f'{_noun}を使う場面から考える、無理なく続けられる活用術', f'{_noun}の価格差はどこから生まれるのか、特徴を比べる解説']
+            try:
+                import title_seo_20261227 as _ts29g
+                _templates=[_ts29g.build_title(item, {'existing_titles': list(existing_titles)+[title]})]
+            except Exception as _e29g:
+                print('dai_v29g title repair fallback:',_e29g); _templates=[]
             _cand_title = _templates[_repair_try]
             _repair_try += 1
             if len(_cand_title) < 40:
