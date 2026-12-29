@@ -16,8 +16,7 @@ jobs:
         env:
           HATENA_ID: ${{ secrets.HATENA_ID }}
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
-          HATENA_BLOG_ID: mono-repo.hatenablog.jp
-        run: python dai_yahoo_placeholder_fix_20261229.py
+        run: python dai_yahoo_placeholder_fix2_20261229.py
       - name: commit generator fix
         run: |
           git config user.name dai-fix
