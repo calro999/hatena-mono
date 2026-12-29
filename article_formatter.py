@@ -90,7 +90,7 @@ class DraftArticleFormatter:
         if item.get("images"):
             img = item["images"][0]
         img = img or item.get("image_url") or item.get("image") or ""
-        yahoo_url = placeholder_affiliate_url or item.get("url") or ""
+        yahoo_url = placeholder_affiliate_url if str(placeholder_affiliate_url or "").startswith("http") else (item.get("url","") if isinstance(item,dict) else "")
         amazon_url = "https://www.amazon.co.jp/s?k=" + _quote(name[:60]) + "&tag=mattan0290c-22"
         prompt = f"""暮らしの商品レビュー記事の素材をJSONだけで出力してください。商品名:{name} 価格:{price_label} カテゴリー:{cat} 説明:{(item.get('description') or '')[:600]}
     ルール:titleは価格・日付なし独自キャッチコピー(悩み/変化/意外性、煽り禁止)。型番は世代で性能が変わる電子機器のみ、取得日は書かない。meritsは性能が良いと何が嬉しいか3つ。demerits2つ。faqは実際の質問と回答3組。捏造禁止。
