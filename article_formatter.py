@@ -223,3 +223,30 @@ def _dai_generate(self, item, placeholder_affiliate_url=""):
         print(f"[RepairLoop] 理由 {reasons} を直すため再生成")
     raise ValueError(f"品質ゲート不合格（修復ループ後）: {last}")
 DraftArticleFormatter.generate_article = _dai_generate
+# v30 20261229 dai: empty bullet / generic FAQ / placeholder / duplicate tail guard
+import re as _v30_re
+def _v30_clean(html):
+    h=str(html or '')
+    h=_v30_re.sub(r'<p>\s*[·・]\s*</p>','',h)
+    h=_v30_re.sub(r'<li>\s*[·・]?\s*</li>','',h)
+    # keep first generic tail only
+    parts=_v30_re.split(r'(?=<h2>[^<]*確認ポイントと使う前の確認</h2>)',h)
+    if len(parts)>2: h=parts[0]+parts[1]
+    return h
+def _v30_validate(title,html,item=None):
+    h=str(html or ''); reasons=[]
+    if '__YAHOO_AFFILIATE_URL__' in h or '__AFFILIATE' in h: reasons.append('placeholder_affiliate_url')
+    if _v30_re.search(r'<p>\s*[·・]\s*</p>',h): reasons.append('empty_bullet')
+    if '気になっているけれど、買ってから後悔したくない' in h: reasons.append('template_intro')
+    if '暮らしの雑貨を探していて' in h or 'を買う前に押さえておきたいポイントを整理しました' in h: reasons.append('generic_conclusion')
+    if h.count('確認ポイントと使う前の確認')>1: reasons.append('duplicate_tail')
+    if 'よくある質問' in h and h.count('Q')<3: reasons.append('faq_lt3')
+    if h.count('<img')<1: reasons.append('no_image')
+    return reasons
+_v30_prev_generate=DraftArticleFormatter.generate_article
+def _v30_generate(self,item,placeholder_affiliate_url=''):
+    title,html=_v30_prev_generate(self,item,placeholder_affiliate_url)
+    html=_v30_clean(html); reasons=_v30_validate(title,html,item)
+    if reasons: raise ValueError(f'v30品質ガード不合格:{reasons} title={title}')
+    return title,html
+DraftArticleFormatter.generate_article=_v30_generate
