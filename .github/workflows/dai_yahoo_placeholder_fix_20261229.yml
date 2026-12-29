@@ -24,3 +24,4 @@ jobs:
           git add draft_poster.py article_formatter.py
           git diff --cached --quiet || git commit -m 'fix: pass real Yahoo url instead of placeholder'
           git push
+# rerun v3
