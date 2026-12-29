@@ -1,0 +1,27 @@
+name: dai-yahoo-placeholder-fix-20261229
+on:
+  push:
+    paths: ['.github/workflows/dai_yahoo_placeholder_fix_20261229.yml']
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install requests
+      - name: fix drafts and generator
+        env:
+          HATENA_ID: ${{ secrets.HATENA_ID }}
+          HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
+          HATENA_BLOG_ID: mono-repo.hatenablog.jp
+        run: python dai_yahoo_placeholder_fix_20261229.py
+      - name: commit generator fix
+        run: |
+          git config user.name dai-fix
+          git config user.email dai-fix@users.noreply.github.com
+          git add draft_poster.py article_formatter.py
+          git diff --cached --quiet || git commit -m 'fix: pass real Yahoo url instead of placeholder'
+          git push
