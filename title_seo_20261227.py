@@ -670,3 +670,40 @@ def install(g):
     g['build_title']=lambda *a,**k: build_title(*a,**k); g['build_titles']=build_titles
     g['fix_title']=lambda title=None,*a,**k: fix_title(title,*a,**k)
     g['catch_copy']=lambda *a,**k: build_title(*a,**k); g['_dai_build_title']=lambda *a,**k: build_title(*a,**k); g['seo_build_title']=build_title
+# v30 20261229 dai: category from product name head, reject template/truncated titles
+try:
+    for _c in ('電気毛布','抱っこ紐','LEDリングライト','リングライト','片手キーボード','ゲーミングイヤホン','イヤホン','マウス','キーボード','スマホスタンド'):
+        if _c not in CATS: CATS.insert(0,_c)
+    for _b in ('毎日が変わる','特徴に注目','便利な機能で','快適な暮らしを実現','実力に注目','便利と','庭・','と一人暮らしの','料理のホットプレート','使い勝手を確かめたい家庭向け'):
+        if _b not in BANNED: BANNED.append(_b)
+except Exception: pass
+_V30_CATS=('電気毛布','抱っこ紐','LEDリングライト','リングライト','片手キーボード','ゲーミングイヤホン','ホットプレート','空気清浄機','加湿器','イヤホン','マウス','キーボード','スマホスタンド','ベビーカー','ブランケット','毛布','マスク','テーブル')
+def _category(src):
+    s=str(src or ''); head=re.split(r'[【\[（(]|レビュー|価格',s)[0]
+    hits=[(head.find(c),-len(c),c) for c in _V30_CATS if c in head]
+    if hits: return sorted(hits)[0][2]
+    hits=[(s.find(c),-len(c),c) for c in _V30_CATS if c in s]
+    return sorted(hits)[0][2] if hits else '生活用品'
+def _v30_title_ok(t,src):
+    t=str(t or ''); cat=_category(src)
+    if not (24<=len(t)<=42): return False
+    if cat not in t: return False
+    if any(x in t for x in ('毎日が変わる','特徴に注目','便利な機能で','快適な暮らしを実現','実力に注目','便利と','庭・','と一人暮らしの','気になっているけれど','__YAHOO','Yahoo!','楽天','Amazon')): return False
+    if re.search(r'(と|や|の|に|へ|・)$',t): return False
+    return True
+_v30_prev_build=build_title
+def build_title(*args,**kwargs):
+    src,existing=_source(args,kwargs)
+    for _ in range(8):
+        t=_v30_prev_build(*args,**kwargs)
+        if _v30_title_ok(t,src): return t
+        kwargs=dict(kwargs); kwargs['existing_titles']=list(existing or [])+[t]
+    cat=_category(src); return f'毎日の使い勝手を整えたい家庭向け、実用的な{cat}'[:42]
+def fix_title(title=None,*args,**kwargs):
+    src,existing=_source(args,kwargs); t=str(title or '').strip()
+    return t if _v30_title_ok(t,src or t) else build_title(*args,**kwargs)
+_v30_prev_install=install
+def install(g):
+    _v30_prev_install(g)
+    g['build_title']=lambda*a,**k:build_title(*a,**k); g['fix_title']=lambda title=None,*a,**k:fix_title(title,*a,**k)
+    g['catch_copy']=lambda*a,**k:build_title(*a,**k); g['_dai_build_title']=lambda*a,**k:build_title(*a,**k)
