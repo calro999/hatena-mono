@@ -18,6 +18,8 @@ env:
   YAHOO_DAILY_MAX_DRAFTS: '5'
   MIN_POST_INTERVAL_SEC: '1800'
   POST_JITTER_MAX_SEC: '600'
+  YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
+  YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
 concurrency:
   group: hatena-posting
   cancel-in-progress: false
@@ -37,7 +39,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
       - name: Run auto poster
         env:
           RAKUTEN_APP_ID: ${{ secrets.RAKUTEN_APP_ID }}
