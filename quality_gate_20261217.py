@@ -1574,3 +1574,11 @@ def check(t,h,cats=None,item=None):
  heads=[re.sub(r'\s+','',re.sub(r'<[^>]+>','',x)) for x in re.findall(r'<h[23][^>]*>(.*?)</h[23]>',h,re.S)]
  if len(heads)!=len(set(heads)): e.append('duplicate_heading')
  return e
+from urllib.parse import quote
+def apply(*a,**k):
+ r=_d30_prev_apply(*a,**k)
+ return (r[0],_d30_fix(r[0],r[1]))+tuple(r[2:]) if isinstance(r,(list,tuple)) and len(r)>=2 else r
+def apply_item(*a,**k):
+ r=_d30_prev_item(*a,**k)
+ if isinstance(r,dict) and r.get('html'): r['html']=_d30_fix(r.get('title',''),r['html'])
+ return r
