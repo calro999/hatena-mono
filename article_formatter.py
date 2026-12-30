@@ -250,3 +250,54 @@ def _v30_generate(self,item,placeholder_affiliate_url=''):
     if reasons: raise ValueError(f'v30品質ガード不合格:{reasons} title={title}')
     return title,html
 DraftArticleFormatter.generate_article=_v30_generate
+# v31 20261230 dai: Yahoo商品ページから異なる画像を複数取得し合計3枚にする
+import re as _v31_re
+import requests as _v31_requests
+def _v31_key(u):
+    k=str(u).split('?')[0].rstrip('/').split('/')[-1]
+    k=_v31_re.sub(r'\.(jpg|jpeg|png|webp)$','',k,flags=_v31_re.I)
+    k=_v31_re.sub(r'_d_\d+$','',k)
+    return k.split('_',1)[-1] if 'item-shopping' in str(u) else k
+def _v31_images(item):
+    imgs=[]
+    def add(u):
+        u=str(u or '').strip()
+        if u.startswith('http') and _v31_key(u) not in [_v31_key(x) for x in imgs]:
+            imgs.append(u)
+    for u in (item.get('images') or item.get('image_urls') or []):
+        add(u.get('url') if isinstance(u,dict) else u)
+    add(item.get('image_url') or item.get('image'))
+    page=str(item.get('url') or '')
+    m=_v31_re.search(r'item-shopping\.c\.yimg\.jp/i/[a-z]/([^_/?]+)_([^/?]+)',imgs[0] if imgs else '')
+    if 'store.shopping.yahoo.co.jp' not in page and m:
+        page=f'https://store.shopping.yahoo.co.jp/{m.group(1)}/{m.group(2)}.html'
+    if 'store.shopping.yahoo.co.jp' in page:
+        try:
+            src=_v31_requests.get(page,timeout=15,headers={'User-Agent':'Mozilla/5.0'}).text
+            for u in _v31_re.findall(r'https://item-shopping\.c\.yimg\.jp/i/[a-z]/[^"\'\\ ]+',src):
+                add(_v31_re.sub(r'/i/[a-z]/','/i/l/',u))
+            for store,code in _v31_re.findall(r'https://shopping\.c\.yimg\.jp/lib/([^/"\']+)/([^/"\'?]+?)(?:\.jpg)?(?:\?[^"\']*)?(?=["\'])',src):
+                if not m or code.startswith(m.group(2)):
+                    add(f'https://shopping.c.yimg.jp/lib/{store}/{code}.jpg')
+        except Exception:
+            pass
+    return imgs[:3]
+def _v31_insert(html,item):
+    if not isinstance(item,dict):
+        return html
+    need=max(0,3-str(html).count('<img'))
+    if not need:
+        return html
+    name=str(item.get('name') or item.get('category') or '商品')[:60].replace('"','')
+    extra=[u for u in _v31_images(item) if _v31_key(u) not in [_v31_key(x) for x in _v31_re.findall(r'<img[^>]+src=["\']([^"\']+)',str(html))]][:need]
+    for u,anchor in zip(extra,['結論','よくある質問','まとめ']):
+        tag=f'<p style="text-align: center;"><img src="{u}" alt="{name}" style="max-width: 100%; height: auto; border-radius: 8px;"></p>'
+        html,n=_v31_re.subn(r'(<h2>[^<]*'+anchor+r'[^<]*</h2>)',lambda mo:mo.group(1)+tag,str(html),count=1)
+        if not n:
+            html+=tag
+    return html
+_v31_prev_generate=DraftArticleFormatter.generate_article
+def _v31_generate(self,item,placeholder_affiliate_url=''):
+    title,html=_v31_prev_generate(self,item,placeholder_affiliate_url)
+    return title,_v31_insert(html,item)
+DraftArticleFormatter.generate_article=_v31_generate
