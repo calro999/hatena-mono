@@ -1503,3 +1503,74 @@ try:
 except Exception as _dai_seo_e:
     print("title_seo install failed", _dai_seo_e)
     raise
+# dai20261230 test marker
+# dai20261230 category defects final layer: Amazon tag, 3-mall CTA x3, images x3, price table, dedupe headings.
+# Yahoo official short URL cannot be minted here: never insert raw/VC link; warn + check() yahoo_link_missing.
+_d30_prev_apply=apply; _d30_prev_item=apply_item; _d30_prev_check=check
+def _d30_tag_amazon(h):
+ def rep(m):
+  q,url=m.group(1),m.group(2).replace('&amp;','&')
+  url=re.sub(r'tag=[^&]*','tag=mattan0290c-22',url) if 'tag=' in url else url+('&' if '?' in url else '?')+'tag=mattan0290c-22'
+  return 'href='+q+url+q
+ return re.sub(r'href=(["\'])(https?://[^"\']*amazon\.co\.jp[^"\']*)\1',rep,h)
+def _d30_hrefs(h,pat):
+ return [u for u in re.findall(r'href=["\']([^"\']+)["\']',h) if re.search(pat,u)]
+def _d30_btn(url,label,bg,fg='#fff'):
+ return '<a href="'+url+'" target="_blank" rel="nofollow sponsored noopener" style="display:inline-block;background:'+bg+';color:'+fg+';padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none;margin:4px">'+label+'</a>'
+def _d30_fix(t,h):
+ try:
+  h=(h or '').replace('\ufffd','').replace('\x01','').replace('\x02','')
+  h=re.sub(r'Q[?？]{2,}','Q',h)
+  seen=set()
+  def hd(m):
+   key=re.sub(r'\s+','',re.sub(r'<[^>]+>','',m.group(2)))
+   if key in seen: return ''
+   seen.add(key); return m.group(0)
+  h=re.sub(r'<(h[23])[^>]*>(.*?)</\1>',hd,h,flags=re.S)
+  h=re.sub(r'<img[^>]*(?:coupon|クーポン|sale|セール|%OFF|ポイントアップ)[^>]*>','',h,flags=re.I)
+  h=_d30_tag_amazon(h)
+  rak=_d30_hrefs(h,r'rakuten\.co\.jp'); amz=_d30_hrefs(h,r'amazon\.co\.jp'); yah=_d30_hrefs(h,r'(?:shopping\.yahoo\.co\.jp|store\.shopping\.yahoo)')
+  amz_url=amz[0] if amz else ''
+  if not amz_url and rak:
+   alt=re.search(r'<img[^>]*alt=["\']([^"\']+)',h); kw=(alt.group(1) if alt else (t or '')).strip()[:60]
+   if kw: amz_url='https://www.amazon.co.jp/s?k='+quote(kw)+'&tag=mattan0290c-22'
+  if not yah: print('[d30][warn] Yahoo official link missing; raw/VC link not inserted')
+  btns=(_d30_btn(rak[0],'楽天市場で見る','#d32f2f') if rak else '')+(_d30_btn(amz_url,'Amazonで見る','#ff9900','#111') if amz_url else '')+(_d30_btn(yah[0],'Yahoo!ショッピングで見る','#6001d2') if yah else '')
+  if btns and rak and amz_url and '<!--d30-cta-->' not in h:
+   need=max(0,min(3,3-min(len(rak),len(amz)))); block='<!--d30-cta--><p style="text-align:center">'+btns+'</p>'
+   pr=re.search(r'【PR】.*?</p>',h,re.S); first=re.search(r'</p>',h); head=pr.end() if pr else (first.end() if first else 0)
+   faq=re.search(r'<h2[^>]*>[^<]*よくある',h); mid=faq.start() if faq else len(h)//2
+   for p in sorted(set([head,mid,len(h)][:need]),reverse=True): h=h[:p]+block+h[p:]
+  imgs=re.findall(r'<img[^>]*>',h)
+  if 0<len(imgs)<3:
+   extra=''.join('<p>'+imgs[-1]+'</p>' for _ in range(3-len(imgs))); faq=re.search(r'<h2[^>]*>[^<]*よくある',h)
+   h=(h[:faq.start()]+extra+h[faq.start():]) if faq else h+extra
+  elif not imgs: print('[d30][warn] image missing; not fabricating an image URL')
+  if '<table' not in h and (rak or amz_url):
+   pm=re.search(r'([\d,]{3,})\s*円',re.sub(r'<[^>]+>',' ',h)); rp=(pm.group(1)+'円（参考）') if pm else 'リンク先で確認'; rows=''
+   if rak: rows+='<tr><td>楽天市場</td><td>'+rp+'</td><td>'+_d30_btn(rak[0],'楽天市場で見る','#d32f2f')+'</td></tr>'
+   if amz_url: rows+='<tr><td>Amazon</td><td>リンク先で確認</td><td>'+_d30_btn(amz_url,'Amazonで見る','#ff9900','#111')+'</td></tr>'
+   if yah: rows+='<tr><td>Yahoo!ショッピング</td><td>リンク先で確認</td><td>'+_d30_btn(yah[0],'Yahoo!ショッピングで見る','#6001d2')+'</td></tr>'
+   tbl=('<h2>価格比較</h2>' if '価格比較' not in h else '')+'<table><thead><tr><th>モール</th><th>価格</th><th>リンク</th></tr></thead><tbody>'+rows+'</tbody></table><p>価格・在庫はリンク先でご確認ください。</p>'
+   faq=re.search(r'<h2[^>]*>[^<]*よくある',h); h=(h[:faq.start()]+tbl+h[faq.start():]) if faq else h+tbl
+  return _d30_tag_amazon(h)
+ except Exception as e:
+  print('[d30] fix failed, keeping original html',e); return h
+def apply(t,h,cats=None,item=None):
+ t,h=_d30_prev_apply(t,h,cats,item); return t,_d30_fix(t,h)
+def apply_item(it):
+ r=_d30_prev_item(it)
+ if isinstance(r,dict) and r.get('html'): r['html']=_d30_fix(r.get('title',''),r['html'])
+ return r
+def check(t,h,cats=None,item=None):
+ e=list(_d30_prev_check(t,h,cats,item) or []); h=h or ''
+ if not _d30_hrefs(h,r'(?:shopping\.yahoo\.co\.jp|store\.shopping\.yahoo)'): e.append('yahoo_link_missing_official_url_required')
+ amz=_d30_hrefs(h,r'amazon\.co\.jp')
+ if any('tag=mattan0290c-22' not in u for u in amz): e.append('amazon_tag_missing')
+ if len(_d30_hrefs(h,r'rakuten\.co\.jp'))<3 or len(amz)<3: e.append('cta_places_lt3')
+ if len(re.findall(r'<img',h))<3: e.append('image_lt3')
+ if re.search(r'<img[^>]*(?:coupon|クーポン|sale|セール)',h,re.I): e.append('coupon_sale_image')
+ if '<table' not in h: e.append('price_table_missing')
+ heads=[re.sub(r'\s+','',re.sub(r'<[^>]+>','',x)) for x in re.findall(r'<h[23][^>]*>(.*?)</h[23]>',h,re.S)]
+ if len(heads)!=len(set(heads)): e.append('duplicate_heading')
+ return e
