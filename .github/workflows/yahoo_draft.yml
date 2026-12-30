@@ -17,6 +17,8 @@ env:
   YAHOO_DAILY_MAX_DRAFTS: '5'
   MIN_POST_INTERVAL_SEC: '1800'
   POST_JITTER_MAX_SEC: '600'
+  YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
+  YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
 concurrency:
   group: hatena-posting
   cancel-in-progress: false
@@ -39,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt && python -m playwright install --with-deps chromium
       - name: Quality gate selftest (title truncation / product mismatch)
         run: python quality_gate_20261217.py
       - name: Generate Yahoo drafts
