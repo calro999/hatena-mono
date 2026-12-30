@@ -1582,3 +1582,17 @@ def apply_item(*a,**k):
  r=_d30_prev_item(*a,**k)
  if isinstance(r,dict) and r.get('html'): r['html']=_d30_fix(r.get('title',''),r['html'])
  return r
+# dai20261231: Yahoo official short URL (yahoo.jp) for every flow incl. category articles.
+# Existing issuer (affiliate_browser) was never called from the main flow.
+try:
+    import sys as _sys
+    from yahoo_official_link_20261231 import install as _yahoo_install, ensure_yahoo_official_link as _yahoo_ensure
+    _yahoo_install(_sys.modules[__name__])
+    _yahoo_prev_apply_item = apply_item
+    def apply_item(*a, **k):
+        r = _yahoo_prev_apply_item(*a, **k)
+        if isinstance(r, dict) and r.get('html'):
+            r['html'] = _yahoo_ensure(r.get('title', ''), r['html'])
+        return r
+except Exception as _e:
+    print('[yahoo-official] install failed', _e)
