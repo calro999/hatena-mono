@@ -1,3 +1,7 @@
+import time as _loop_time
+_LOOP_GUARD_START=_loop_time.time()
+_LOOP_GUARD_CANDIDATES=0
+_LOOP_GUARD_FALLBACKS=0
 import time
 import os
 if os.path.exists(".env"):
@@ -150,7 +154,7 @@ def main():
         continue
         
     if not items:
-        _dai_fallback_keyword(search_keywords)
+        (_dai_fallback_keyword(search_keywords) if globals().__setitem__('_LOOP_GUARD_FALLBACKS',globals().get('_LOOP_GUARD_FALLBACKS',0)+1) is None and globals()['_LOOP_GUARD_FALLBACKS']<=3 and _loop_time.time()-_LOOP_GUARD_START<=1200 else print('[loop-guard] fallback keyword/time limit (3 switches or 20min) reached; stop without posting'))
     print(f"Successfully fetched {len(items)} items. Checking for duplicates and required data...")
 
     article_gen = ArticleGenerator()

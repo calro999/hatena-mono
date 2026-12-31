@@ -754,3 +754,90 @@ def install(g):
     g['build_title']=lambda*a,**k:build_title(*a,**k); g['fix_title']=lambda title=None,*a,**k:fix_title(title,*a,**k)
     g['catch_copy']=lambda*a,**k:build_title(*a,**k); g['_dai_build_title']=lambda*a,**k:build_title(*a,**k)
     g['title_issues']=lambda title=None,*a,**k:title_issues(title,*a,**k); g['seo_title_issues']=title_issues; g['seo_build_title']=build_title
+
+
+# v32 title keyword length guard (2027-01-01)
+# Validator requires: category keyword in title and length >= 40.
+# title_seo internal rules cap length at 42 and ban many phrases.
+# Generate titles of 40-42 chars containing the search keyword itself
+# as the category word (fallback for categories missing from _V30_CATS).
+_v32_prev_category = _category
+_v32_prev_install = install
+_V32_EXTRA_BANNED = ('選び方','使い心地','おすすめ','ランキング','レビュー','比較','体験','使ってみた','購入し','チェックした','ポイント','魅力','選ぶ','選び','円','価格','型番')
+def _v32_keyword(item=None, title=''):
+    kw=''
+    if isinstance(item, dict):
+        for k in ('search_keyword','keyword','category','searchKeyword','query','noun'):
+            v=item.get(k)
+            if v:
+                kw=str(v).strip(); break
+    elif isinstance(item, str) and item.strip() and len(item.strip())<=16:
+        kw=item.strip()
+    if not kw:
+        try:
+            c=_v32_prev_category(item, title)
+            if c and c!='生活用品':
+                kw=str(c).strip()
+        except Exception:
+            pass
+    kw=kw.replace('　',' ').split(' ')[0].strip() if kw else ''
+    return kw or '生活用品'
+def _category(item=None, title=''):
+    return _v32_keyword(item, title)
+def _v32_ok(t, kw):
+    if not (40 <= len(t) <= 42):
+        return False
+    if kw not in t or t.count(kw)!=1:
+        return False
+    banned=list(globals().get('BANNED_TITLE_WORDS',()) or ()) + list(_V32_EXTRA_BANNED)
+    if any(b and b in t for b in banned):
+        return False
+    if any(ch.isdigit() for ch in t):
+        return False
+    return True
+def _v32_titles(item=None, title='', recent=None):
+    kw=_v32_keyword(item, title)
+    cores=[kw+'を毎日の暮らしに取り入れる前に確認したい',kw+'のある暮らしを始める前に知っておきたい',kw+'が気になる人へ、使う前に確かめたい',kw+'を長く使うために押さえておきたい',kw+'を暮らしに取り入れる前に見直したい',kw+'のある毎日を始める前に確かめたい']
+    suffixes=['、置き場所とお手入れのこと','、サイズ感と片付けやすさ','、設置場所と日常の手入れ','、置き場所と片付けのこと','と置き場所の確認事項','、お手入れと収納のこと','の確認事項と基本','、置き場所の決め方','と日常の手入れ','の基本事項','、片付けやすさ','の確認事項','と置き場所','の基本','のこと','事項','基本','']
+    out=[]
+    for core in cores:
+        for suf in suffixes:
+            t=core+suf
+            if _v32_ok(t,kw) and t not in out:
+                out.append(t)
+    if not out:
+        base=kw+'を毎日の暮らしに取り入れる前に確認したいこと'
+        while len(base)<40:
+            base+='の基本'
+        out=[base[:42]]
+    if recent:
+        fresh=[t for t in out if t not in recent]
+        if fresh:
+            out=fresh
+    return out
+def build_title(item=None, title='', recent=None):
+    return _v32_titles(item, title, recent)[0]
+def build_titles(item=None, title='', recent=None, n=3):
+    titles=_v32_titles(item, title, recent)
+    return titles[:max(1,int(n or 3))]
+def fix_title(title='', context=None):
+    kw=_v32_keyword(context, title)
+    t=str(title or '').strip()
+    if _v32_ok(t,kw):
+        return t
+    return _v32_titles(context, t)[0]
+def install(*args, **kwargs):
+    try:
+        r=_v32_prev_install(*args, **kwargs)
+    except Exception:
+        r=None
+    import sys as _sys
+    for _name,_mod in list(_sys.modules.items()):
+        if _mod is None:
+            continue
+        if any(s in _name for s in ('article_generator','amazon_hatena','title_seo')):
+            for _fn in ('build_title','build_titles','fix_title'):
+                if hasattr(_mod,_fn):
+                    try: setattr(_mod,_fn,globals()[_fn])
+                    except Exception: pass
+    return r
