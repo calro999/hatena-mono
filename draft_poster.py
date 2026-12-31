@@ -55,12 +55,12 @@ def main():
     formatter = DraftArticleFormatter()
     successful_drafts = 0
 
-    for draft_idx in range(num_drafts * 12):
+    for draft_idx in range(num_drafts * 3):  # dai20261231: 429時に60回x8検索で枠を焼かない
         if successful_drafts >= num_drafts:
             break
         print(f"\n--- [Draft {draft_idx + 1}/{num_drafts}] Searching Item ---")
         target_item = None
-        max_retries = 8
+        max_retries = 3  # dai20261231: Yahoo 429対策
 
         for attempt in range(max_retries):
             if search_query and draft_idx == 0 and attempt == 0:
