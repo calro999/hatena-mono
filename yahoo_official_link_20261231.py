@@ -216,3 +216,22 @@ def install(gate):
             return item
         gate.apply_item = apply_item
     print("[yahoo-official] issuer installed into quality gate")
+
+# --- 20261231 fix: issuance only at post_entry on final HTML ---
+# The previous install() wrapped quality_gate.apply()/check()/apply_item().
+# apply() returns a tuple, so ensure(title, tuple) silently returned it and
+# issuance never ran (run #1916). Wrapping check/apply_item would also issue
+# per candidate. install() is now a no-op; hatena_api.post_entry calls
+# ensure_yahoo_official_link() once, just before AtomPub posting.
+_orig_ensure_yahoo_official_link = ensure_yahoo_official_link
+
+
+def ensure_yahoo_official_link(title, html):
+    html = _orig_ensure_yahoo_official_link(title, html)
+    if isinstance(html, str):
+        html = re.sub(r'<a\b[^>]*href="[^"]*valuecommerce[^"]*"[^>]*>.*?</a>', '', html, flags=re.I | re.S)
+    return html
+
+
+def install(module=None):
+    print('[yahoo-official] issuer installed into quality gate (issuance at post_entry only, final HTML once)', flush=True)
