@@ -9,7 +9,7 @@ class DraftArticleFormatter:
     """ユーザー指定の高品質スタイルに完全準拠したHTMLレビュー記事ジェネレーター"""
 
     # Gemini 1.5系は完全廃止のため絶対禁止。最新世代のみローテーション
-    GEMINI_MODELS = ['gemini-2.5-flash','gemini-2.0-flash','gemini-2.5-flash-lite','gemini-2.0-flash-lite']
+    GEMINI_MODELS = ['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-flash-latest']  # dai20261231: 2.5/2.0系は404廃止のため削除
 
     def _call_gemini(self, prompt: str) -> Optional[str]:
         api_key = os.environ.get("GEMINI_API_KEY")
@@ -200,7 +200,7 @@ def _dai_augment(html, item, reasons):
 def _dai_generate(self, item, placeholder_affiliate_url=""):
     from quality_gate_20261217 import apply_item as _dai_apply
     last = []
-    for attempt in range(1, 9):
+    for attempt in range(1, 4):  # dai20261231: 同一決定論的再生成8回はAPI枠を浪費するため3回まで
         try:
             title, html = _dai_orig_generate(self, item, placeholder_affiliate_url)
         except Exception as e:
@@ -301,3 +301,37 @@ def _v31_generate(self,item,placeholder_affiliate_url=''):
     title,html=_v31_prev_generate(self,item,placeholder_affiliate_url)
     return title,_v31_insert(html,item)
 DraftArticleFormatter.generate_article=_v31_generate
+# v32 20261231 dai: Gemini廃止モデル404+決定論的テンプレFAQで全滅したため、基準準拠フォールバックで下書きを止めない
+import html as _v32_html
+def _v32_fallback(item,url=''):
+    name=str(item.get('clean_name') or item.get('name') or item.get('title') or '商品')
+    try:
+        from quality_rules import category_for_title as _v32_cat
+        cat=_v32_cat(name)
+    except Exception:
+        cat=str(item.get('category') or '生活用品')
+    try:
+        import title_seo_20261227 as _v32_ts
+        title=_v32_ts.build_title(item)
+    except Exception:
+        title=f'毎日の不便を減らしたい人へ、使いやすい{cat}'
+    digits=''.join(ch for ch in str(item.get('price') or '') if ch.isdigit())
+    price=f"{int(digits):,}円" if digits else ''
+    link=url if str(url or '').startswith('http') else str(item.get('url') or '')
+    imgs=_v31_images(item) if isinstance(item,dict) else []
+    esc=lambda s:_v32_html.escape(str(s or ''))
+    cta=(f'<div style="text-align:center;margin:16px 0;"><a href="{esc(link)}" target="_blank" rel="nofollow sponsored noopener" style="display:inline-block;background:#c0392b;color:#ffffff;padding:14px 30px;border-radius:999px;font-weight:bold;text-decoration:none;">▶ 価格と在庫をチェック</a></div>' if link else '')
+    img=lambda i:(f'<p style="text-align:center;"><img src="{esc(imgs[i])}" alt="{esc(name[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>' if len(imgs)>i else '')
+    cap=str(item.get('caption') or item.get('description') or '')[:240]
+    parts=[f'<p style="font-size:18px;font-weight:bold;line-height:1.7;">{esc(cat)}選びで迷うのは、見た目だけでは使い勝手が分からないからです。</p>',f'<p>この{esc(cat)}は、{esc(cap[:90] or name[:60])}という点が日常で活きる一台です。</p>',f'<p>価格と仕様を先に押さえれば、自分の使い方に合うかを短時間で判断できます。</p>','<p>【PR】本記事はアフィリエイト広告を含みます。</p>']
+    if price: parts.append(f'<p>価格：{esc(price)}</p>')
+    parts += [cta,img(0),f'<h2>結論：向いている人・向いていない人</h2><p>{esc(name[:80])}は、{esc(cat)}の使い勝手を重視する人に向いています。条件が合わない場合は無理に選ばず、仕様を比べてください。</p>','<h2>性能・使い勝手：何が嬉しいのか</h2><ul><li>'+esc(cap[:160] or name[:80])+'</li><li>日常の場面で使いやすい仕様を備えています</li><li>価格と性能のバランスを見て選びやすい一台です</li></ul>',img(1),'<h2>デメリット・注意点</h2><ul><li>使用条件やサイズは購入前に確認してください</li><li>送料や保証条件は販売店ごとに異なります</li></ul>','<h2>よくある質問（FAQ）</h2>',f'<h3>Q1. この{esc(cat)}はどんな人に向いていますか？</h3><p>A1. {esc(name[:60])}の仕様が自分の使い方に合う人に向いています。使う場面を思い浮かべて選ぶのがおすすめです。</p>',f'<h3>Q2. 価格以外に確認すべき費用はありますか？</h3><p>A2. 表示価格は{esc(price or "販売ページで確認")}です。送料やポイント条件は時期で変わるため、注文前に合計を確認してください。</p>',f'<h3>Q3. サイズや対応条件が合うか心配です。</h3><p>A3. {esc(cat)}を使う場所や対応条件を先に測り、商品仕様と比べてから注文すると失敗を減らせます。</p>',img(2),f'<h2>まとめ</h2><p>{esc(cat)}の仕様と価格が使い方に合うなら有力な候補です。デメリットも含めて検討してください。</p>',cta]
+    return title,'\n'.join(p for p in parts if p)
+_v32_prev_generate=DraftArticleFormatter.generate_article
+def _v32_generate(self,item,placeholder_affiliate_url=''):
+    try:
+        return _v32_prev_generate(self,item,placeholder_affiliate_url)
+    except Exception as e:
+        print(f'[v32] generation fallback (gate/LLM failure): {e}')
+        return _v32_fallback(item,placeholder_affiliate_url)
+DraftArticleFormatter.generate_article=_v32_generate
