@@ -322,3 +322,23 @@ def _qg_post_20261218(self, title, html_content, *args, **kwargs):
     return _qg_orig_post(self, title, html_content, *args, **kwargs)
 
 HatenaAPI.post_entry = _qg_post_20261218
+
+# Yahoo official: issue once on final HTML before AtomPub (20261231)
+# Root cause run #1916: install() wrapped quality_gate.apply(), but apply()
+# returns a tuple, so ensure(title, tuple) silently returned it unchanged.
+_yahoo_orig_post_entry = _qg_orig_post
+
+
+def _qg_orig_post(self, title, content, categories=None, is_draft=False, **kw):
+    if not is_draft:
+        print('[yahoo-official] issuing at post_entry: final HTML, once before AtomPub', flush=True)
+        try:
+            from yahoo_official_link_20261231 import ensure_yahoo_official_link
+            content = ensure_yahoo_official_link(title, content)
+        except Exception as e:
+            print(f'[yahoo-official] failed to obtain yahoo.jp short URL at post_entry: {type(e).__name__}: {e}', flush=True)
+        if 'yahoo.jp' not in (content or ''):
+            print('[yahoo-official] failed to obtain yahoo.jp short URL at post_entry: not inserted (see reason above); raw/VC links removed', flush=True)
+            import re as _re_yahoo
+            content = _re_yahoo.sub(r'<a\b[^>]*href="[^"]*(?:valuecommerce|shopping\.yahoo\.co\.jp|store\.shopping\.yahoo\.co\.jp)[^"]*"[^>]*>.*?</a>', '', content or '', flags=_re_yahoo.I | _re_yahoo.S)
+    return _yahoo_orig_post_entry(self, title, content, categories=categories, is_draft=is_draft, **kw)
