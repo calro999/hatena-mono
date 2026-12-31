@@ -1596,3 +1596,13 @@ try:
         return r
 except Exception as _e:
     print('[yahoo-official] install failed', _e)
+
+# --- 20261231 fix: do not issue Yahoo link in apply_item (candidate stage) ---
+# Previous tail called _yahoo_ensure(html, item): wrong arg order (ensure is
+# (title, html)), so it silently returned the dict. Issuance now happens
+# once in hatena_api.post_entry on the final HTML.
+_apply_item_no_yahoo_prev = _yahoo_prev_apply_item
+
+
+def apply_item(*a, **k):
+    return _apply_item_no_yahoo_prev(*a, **k)
