@@ -707,3 +707,50 @@ def install(g):
     _v30_prev_install(g)
     g['build_title']=lambda*a,**k:build_title(*a,**k); g['fix_title']=lambda title=None,*a,**k:fix_title(title,*a,**k)
     g['catch_copy']=lambda*a,**k:build_title(*a,**k); g['_dai_build_title']=lambda*a,**k:build_title(*a,**k)
+# v31 20261231 dai: earphone titles had duplicate category, year-as-feature, template need; enforce criteria
+try:
+    NEEDS.update({'イヤホン':'耳の負担を減らして聴きたい人へ','ワイヤレスイヤホン':'耳の負担を減らして聴きたい人へ','ゲーミングイヤホン':'ゲームの音を聞き分けたい人へ','マウス':'長時間の作業で手を楽にしたい人へ','キーボード':'毎日の入力を快適にしたい人へ'})
+    for _f in ('密閉型','小型','長時間再生','インナーイヤー型','開放感','ENCマイク','自動ペアリング','ノイズキャンセリング','高音質','軽量'):
+        if _f not in FEATS: FEATS.append(_f)
+except Exception: pass
+_V31_BAD=('使い勝手を確かめたい家庭向け','毎日の使い勝手を整えたい','実用的な','安心・','選ぶ決め手','見逃せない魅力','差がつく','頼れる一台','使いたくなる理由','考えられた設計','家庭向け、','の使い勝手')
+_v31_prev_issues=title_issues
+def title_issues(title,*args,**kwargs):
+    t=str(title or '').strip(); iss=list(_v31_prev_issues(t,*args,**kwargs))
+    src,existing=_source(args,kwargs); cat=_category(src or t)
+    if cat and t.count(cat)>1: iss.append('title_category_duplicate')
+    if any(x in t for x in _V31_BAD): iss.append('title_template_need')
+    if re.search(r'20\d\d年',t): iss.append('title_year_feature')
+    return list(dict.fromkeys(iss))
+def _v31_ok(t,src,existing):
+    t=str(t or '').strip(); cat=_category(src or t)
+    if not (24<=len(t)<=42) or not cat or t.count(cat)!=1: return False
+    if any(x in t for x in _V31_BAD) or any(b in t for b in BRANDS): return False
+    if MODEL_RE.search(t) or re.search(r'[0-9,]+円|20\d\d年',t): return False
+    if src and not any(f in src and f in t for f in FEATS if f not in cat): return False
+    if any(_similar(t,old) for old in (existing or [])): return False
+    return True
+_v31_prev_build=build_title
+def build_title(*args,**kwargs):
+    src,existing=_source(args,kwargs); cat=_category(src)
+    for i in range(12):
+        t=_v31_prev_build(*args,**kwargs)
+        if _v31_ok(t,src,existing): return t
+        kwargs=dict(kwargs); kwargs['existing_titles']=list(existing or [])+[t]
+    feats=[f for f in _features(src,cat) if f in src and f not in cat and not re.search(r'20\d\d',f)] or ['使いやすい']
+    needs=[NEEDS.get(cat,'毎日の不便を減らしたい人へ'),'選びで失敗したくない人へ','長く快適に使いたい人へ','毎日の手間を減らしたい人へ']
+    seed=int(hashlib.md5((src+cat+str(len(existing or []))).encode()).hexdigest()[:6],16)
+    for i in range(60):
+        f=feats[(seed+i)%len(feats)]; need=needs[(seed+i//max(1,len(feats)))%len(needs)]
+        for t in (f'{need}、{f}の{cat}',f'{f}の{cat}、{need}'):
+            if _v31_ok(t,src,existing): return t
+    return f'毎日の不便を減らしたい人へ、{feats[0]}の{cat}'[:42]
+def fix_title(title=None,*args,**kwargs):
+    src,existing=_source(args,kwargs); t=str(title or '').strip()
+    return t if _v31_ok(t,src or t,existing) else build_title(t,*args,**kwargs)
+_v31_prev_install=install
+def install(g):
+    _v31_prev_install(g)
+    g['build_title']=lambda*a,**k:build_title(*a,**k); g['fix_title']=lambda title=None,*a,**k:fix_title(title,*a,**k)
+    g['catch_copy']=lambda*a,**k:build_title(*a,**k); g['_dai_build_title']=lambda*a,**k:build_title(*a,**k)
+    g['title_issues']=lambda title=None,*a,**k:title_issues(title,*a,**k); g['seo_title_issues']=title_issues; g['seo_build_title']=build_title
