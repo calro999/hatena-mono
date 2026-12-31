@@ -289,7 +289,20 @@ def main():
                 _templates=_ts29g.build_titles(target_item, list(recent_titles)+[title], 8)
             except Exception as _e29g:
                 print('dai_v29g title repair fallback:',_e29g); _templates=[]
+            if _repair_try>=3:
+                print("[loop-guard] title repair limit (3) reached")
+                break
+            if _repair_try==0:
+                globals()['_LOOP_GUARD_CANDIDATES']=globals().get('_LOOP_GUARD_CANDIDATES',0)+1
+                globals()['_SEEN_TITLES']=set()
+                if globals()['_LOOP_GUARD_CANDIDATES']>20 or _loop_time.time()-_LOOP_GUARD_START>1200:
+                    print('[loop-guard] candidate/time limit (20 candidates or 20min) reached; stop without posting')
+                    raise SystemExit(0)
             _cand_title = _templates[_repair_try % len(_templates)] if _templates else title
+            if _cand_title in globals().get('_SEEN_TITLES',set()):
+                print("[loop-guard] same title repeated; stop revalidating")
+                break
+            globals().setdefault('_SEEN_TITLES',set()).add(_cand_title)
             _repair_try += 1
             if len(_cand_title) < 40:
                 pass  # dai_v29e removed title template suffix
