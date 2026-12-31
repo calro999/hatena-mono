@@ -1,0 +1,55 @@
+name: diag_title_20270101
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: inspect title rules
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, inspect
+          files=['quality_gate_20261217.py','quality_rules.py','title_seo_20261227.py','amazon_hatena_poster.py']
+          for fn in files:
+              print('===',fn)
+              lines=pathlib.Path(fn).read_text(encoding='utf-8',errors='ignore').splitlines()
+              for i,l in enumerate(lines,1):
+                  if re.search(r'(タイトル|title|BANNED|禁止|カテゴリ語)',l) and re.search(r'(40|42|45|50|60|短すぎ|長すぎ|len\(|カテゴリ|禁止|BANNED|<=|>=)',l):
+                      print(i,l.strip()[:220])
+          import title_seo_20261227 as ts
+          print('=== title_seo funcs')
+          for n in ['_category','build_title','build_titles','fix_title','install']:
+              f=getattr(ts,n,None)
+              print(n, inspect.signature(f) if f else None)
+          cases=[('マットレス','厚さ21cm 高反発 シングル'),('収納ボックス','フタ付き 幅38cm'),('電気毛布','掛け敷き兼用'),('加湿器','超音波式 大容量'),('枕','高さ調節可能')]
+          for kw,name in cases:
+              item={'search_keyword':kw,'keyword':kw,'title':name,'name':name,'item_name':name,'price':9999}
+              for label,fn in [('build_title',lambda: ts.build_title(item,'')),('build_titles',lambda: ts.build_titles(item,'')),('fix_title',lambda: ts.fix_title('',item))]:
+                  try:
+                      print(kw,label,repr(fn()))
+                  except Exception as e:
+                      print(kw,label,'ERR',type(e).__name__,e)
+          try:
+              import quality_gate_20261217 as qg
+              print('=== quality_gate funcs',[n for n in dir(qg) if 'valid' in n or 'title' in n or 'check' in n])
+              for n in dir(qg):
+                  if 'valid' in n or 'check' in n:
+                      f=getattr(qg,n)
+                      if callable(f):
+                          try: print(n,inspect.signature(f))
+                          except Exception: pass
+          except Exception as e:
+              print('quality_gate import ERR',type(e).__name__,e)
+          print('=== amazon loop lines')
+          lines=pathlib.Path('amazon_hatena_poster.py').read_text(encoding='utf-8',errors='ignore').splitlines()
+          for i,l in enumerate(lines,1):
+              if 240<=i<=430:
+                  print(i,l[:220])
+          PY
