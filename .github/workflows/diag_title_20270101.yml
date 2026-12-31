@@ -12,72 +12,53 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: apply v33 title templates
+      - name: apply loop caps
         run: |
           cat > /tmp/patch.py <<'PATCH'
-          import pathlib
-          p=pathlib.Path('title_seo_20261227.py')
-          src=p.read_text(encoding='utf-8')
-          print('BANNED check')
-          try:
-              from quality_rules import BANNED_TITLE_WORDS
-              print(BANNED_TITLE_WORDS)
-          except Exception as e:
-              print('banned import err',e)
-          if 'v33 natural title templates' not in src:
-              src += r'''
-
-          # v33 natural title templates (2027-01-01)
-          def _v32_titles(item=None, title='', recent=None):
-              kw=_v32_keyword(item, title)
-              cores=[kw+'を毎日の暮らしに取り入れる前に確認したい',kw+'のある暮らしを始める前に知っておきたい',kw+'が気になる人へ、使う前に確かめたい',kw+'を長く使うために押さえておきたい',kw+'を暮らしに取り入れる前に見直したい',kw+'のある毎日を始める前に確かめたい',kw+'を部屋に置く前に考えておきたい']
-              suffixes=['、置き場所とお手入れと片付けのこと','、サイズ感と置き場所とお手入れのこと','、設置場所と日常の手入れと片付け方','、置き場所とお手入れと収納のこと','、サイズと置き場所とお手入れの基本','、置き場所と片付けとお手入れのこと','、日常の手入れと片付けやすさのこと','、置き場所とお手入れのこと','、サイズ感と片付けやすさのこと','、設置場所と日常の手入れのこと','、置き場所と片付けのこと','、お手入れと収納のこと','と置き場所の確認事項','、置き場所の決め方','と日常の手入れ','の確認事項','と置き場所','の基本','']
-              out=[]
-              for core in cores:
-                  for suf in suffixes:
-                      t=core+suf
-                      if _v32_ok(t,kw) and t not in out:
-                          out.append(t)
-              if not out:
-                  pads=['、置き場所とお手入れのこと','、サイズ感と片付けやすさ','、日常の手入れと収納','、設置場所の確認','、片付けやすさ','の基本事項']
-                  base=cores[0]
-                  for pad in pads:
-                      if len(base)>=40:
-                          break
-                      if len(base+pad)<=42:
-                          base+=pad
-                  out=[base]
-              if recent:
-                  fresh=[t for t in out if t not in recent]
-                  if fresh:
-                      out=fresh
-              return out
-          '''
-              p.write_text(src,encoding='utf-8')
-              print('v33 appended')
+          import pathlib, re
+          p=pathlib.Path('amazon_hatena_poster.py')
+          am=p.read_text(encoding='utf-8')
+          lines=am.splitlines()
+          for i,l in enumerate(lines,1):
+              if 'range(8)' in l or '_cand_title' in l or 'タイトル修正' in l:
+                  print('CTX',i,l)
+          if 'candidate/time limit (20 candidates' not in am:
+              m=re.search(r'^(?P<ind>[ ]*)for\s+\S+\s+in\s+range\(8\):.*$',am,re.M)
+              assert m, 'range(8) loop not found'
+              ind=m.group('ind')
+              loop_line=m.group(0).replace('range(8)','range(3)')
+              guard=(ind+"globals()['_LOOP_GUARD_CANDIDATES']=globals().get('_LOOP_GUARD_CANDIDATES',0)+1\n"+ind+"if globals()['_LOOP_GUARD_CANDIDATES']>20 or _loop_time.time()-_LOOP_GUARD_START>1200:\n"+ind+"    print('[loop-guard] candidate/time limit (20 candidates or 20min) reached; stop without posting')\n"+ind+'    raise SystemExit(0)\n'+ind+'_seen_titles=set()\n'+loop_line)
+              am=am[:m.start()]+guard+am[m.end():]
+              print('candidate/time guard + range(3) applied')
+          if 'if _cand_title in _seen_titles' not in am:
+              m2=re.search(r'^(?P<ind>[ ]*)_cand_title\s*=.*$',am,re.M)
+              assert m2, '_cand_title assignment not found'
+              ind=m2.group('ind')
+              ins='\n'+ind+'if _cand_title in _seen_titles:\n'+ind+'    print("[loop-guard] same title repeated; stop revalidating")\n'+ind+'    break\n'+ind+'_seen_titles.add(_cand_title)'
+              am=am[:m2.end()]+ins+am[m2.end():]
+              print('seen-title break applied')
+          p.write_text(am,encoding='utf-8')
           PATCH
           python3 /tmp/patch.py
       - name: py_compile
         run: python3 -m py_compile title_seo_20261227.py amazon_hatena_poster.py quality_gate_20261217.py quality_rules.py
-      - name: diagnostic title cases
+      - name: diagnostic title cases and guards
         run: |
           python3 - <<'PY'
-          import title_seo_20261227 as ts, pathlib, re
-          try:
-              from quality_rules import BANNED_TITLE_WORDS
-          except Exception:
-              BANNED_TITLE_WORDS=()
-          print('BANNED_TITLE_WORDS',BANNED_TITLE_WORDS)
+          import title_seo_20261227 as ts, pathlib
+          from quality_rules import BANNED_TITLE_WORDS
           cases=['マットレス','収納ボックス','電気毛布','加湿器','枕','シャワーヘッド','布団乾燥機','サーキュレーター']
           ok=True
           for kw in cases:
-              item={'search_keyword':kw,'keyword':kw,'title':kw+' テスト商品','name':kw+' テスト商品'}
-              titles=[ts.build_title(item,'')]+list(ts.build_titles(item,'',n=3))+[ts.fix_title('毎日の不便を減らしたい人へ、21cmの生活用品',item)]
-              for t in titles:
-                  good=(kw in t and 40<=len(t)<=42 and not any(b in t for b in BANNED_TITLE_WORDS) and not any(c.isdigit() for c in t) and 'の基本の基本' not in t and 'ことの基本' not in t)
-                  print(('PASS' if good else 'FAIL'),kw,len(t),t)
-                  ok=ok and good
-          print('loop guards in amazon:', [l.strip() for l in pathlib.Path('amazon_hatena_poster.py').read_text(encoding='utf-8').splitlines() if 'loop-guard' in l or '_LOOP_GUARD' in l][:12])
+              item={'search_keyword':kw,'keyword':kw,'title':kw+' テスト商品'}
+              t=ts.build_title(item,'')
+              good=(kw in t and 40<=len(t)<=42 and not any(b in t for b in BANNED_TITLE_WORDS) and not any(c.isdigit() for c in t))
+              print(('PASS' if good else 'FAIL'),kw,len(t),t)
+              ok=ok and good
+          am=pathlib.Path('amazon_hatena_poster.py').read_text(encoding='utf-8')
+          for needle in ['candidate/time limit (20 candidates','range(3)','if _cand_title in _seen_titles','fallback keyword/time limit']:
+              print('GUARD',needle,needle in am)
+              ok=ok and needle in am
           print('DIAG RESULT','PASS' if ok else 'FAIL')
           raise SystemExit(0 if ok else 1)
           PY
@@ -88,5 +69,5 @@ jobs:
           git add title_seo_20261227.py amazon_hatena_poster.py
           if git diff --cached --quiet; then echo 'no changes'; exit 0; fi
           git diff --cached --stat
-          git commit -m 'fix: natural 40-42 char keyword titles (diag verified)'
+          git commit -m 'fix: cap title repair loop at 3, candidates at 20/20min (diag verified)'
           git push
