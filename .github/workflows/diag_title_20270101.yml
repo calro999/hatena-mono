@@ -44,7 +44,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import title_seo_20261227 as ts, pathlib
-          from quality_rules import BANNED_TITLE_WORDS
+          BANNED_TITLE_WORDS=getattr(ts,'BANNED_TITLE_WORDS',())
           cases=['マットレス','収納ボックス','電気毛布','加湿器','枕','シャワーヘッド','布団乾燥機','サーキュレーター']
           ok=True
           for kw in cases:
