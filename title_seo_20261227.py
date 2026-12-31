@@ -841,3 +841,30 @@ def install(*args, **kwargs):
                     try: setattr(_mod,_fn,globals()[_fn])
                     except Exception: pass
     return r
+
+
+# v33 natural title templates (2027-01-01)
+def _v32_titles(item=None, title='', recent=None):
+    kw=_v32_keyword(item, title)
+    cores=[kw+'を毎日の暮らしに取り入れる前に確認したい',kw+'のある暮らしを始める前に知っておきたい',kw+'が気になる人へ、使う前に確かめたい',kw+'を長く使うために押さえておきたい',kw+'を暮らしに取り入れる前に見直したい',kw+'のある毎日を始める前に確かめたい',kw+'を部屋に置く前に考えておきたい']
+    suffixes=['、置き場所とお手入れと片付けのこと','、サイズ感と置き場所とお手入れのこと','、設置場所と日常の手入れと片付け方','、置き場所とお手入れと収納のこと','、サイズと置き場所とお手入れの基本','、置き場所と片付けとお手入れのこと','、日常の手入れと片付けやすさのこと','、置き場所とお手入れのこと','、サイズ感と片付けやすさのこと','、設置場所と日常の手入れのこと','、置き場所と片付けのこと','、お手入れと収納のこと','と置き場所の確認事項','、置き場所の決め方','と日常の手入れ','の確認事項','と置き場所','の基本','']
+    out=[]
+    for core in cores:
+        for suf in suffixes:
+            t=core+suf
+            if _v32_ok(t,kw) and t not in out:
+                out.append(t)
+    if not out:
+        pads=['、置き場所とお手入れのこと','、サイズ感と片付けやすさ','、日常の手入れと収納','、設置場所の確認','、片付けやすさ','の基本事項']
+        base=cores[0]
+        for pad in pads:
+            if len(base)>=40:
+                break
+            if len(base+pad)<=42:
+                base+=pad
+        out=[base]
+    if recent:
+        fresh=[t for t in out if t not in recent]
+        if fresh:
+            out=fresh
+    return out
