@@ -18,23 +18,21 @@ jobs:
           import pathlib, re
           p=pathlib.Path('amazon_hatena_poster.py')
           am=p.read_text(encoding='utf-8')
-          lines=am.splitlines()
-          for i,l in enumerate(lines,1):
-              if 'range(8)' in l or '_cand_title' in l or 'タイトル修正' in l:
+          for i,l in enumerate(am.splitlines(),1):
+              if 275<=i<=310:
                   print('CTX',i,l)
           if 'candidate/time limit (20 candidates' not in am:
-              m=re.search(r'^(?P<ind>[ ]*)for\s+\S+\s+in\s+range\(8\):.*$',am,re.M)
-              assert m, 'range(8) loop not found'
+              m=re.search(r'^(?P<ind>[ ]*)_cand_title\s*=\s*_templates\[.*$',am,re.M)
+              assert m, '_cand_title template assignment not found'
               ind=m.group('ind')
-              loop_line=m.group(0).replace('range(8)','range(3)')
-              guard=(ind+"globals()['_LOOP_GUARD_CANDIDATES']=globals().get('_LOOP_GUARD_CANDIDATES',0)+1\n"+ind+"if globals()['_LOOP_GUARD_CANDIDATES']>20 or _loop_time.time()-_LOOP_GUARD_START>1200:\n"+ind+"    print('[loop-guard] candidate/time limit (20 candidates or 20min) reached; stop without posting')\n"+ind+'    raise SystemExit(0)\n'+ind+'_seen_titles=set()\n'+loop_line)
-              am=am[:m.start()]+guard+am[m.end():]
-              print('candidate/time guard + range(3) applied')
-          if 'if _cand_title in _seen_titles' not in am:
-              m2=re.search(r'^(?P<ind>[ ]*)_cand_title\s*=.*$',am,re.M)
-              assert m2, '_cand_title assignment not found'
+              guard=(ind+'if _repair_try>=3:\n'+ind+'    print("[loop-guard] title repair limit (3) reached")\n'+ind+'    break\n'+ind+'if _repair_try==0:\n'+ind+"    globals()['_LOOP_GUARD_CANDIDATES']=globals().get('_LOOP_GUARD_CANDIDATES',0)+1\n"+ind+"    globals()['_SEEN_TITLES']=set()\n"+ind+"    if globals()['_LOOP_GUARD_CANDIDATES']>20 or _loop_time.time()-_LOOP_GUARD_START>1200:\n"+ind+"        print('[loop-guard] candidate/time limit (20 candidates or 20min) reached; stop without posting')\n"+ind+'        raise SystemExit(0)\n')
+              am=am[:m.start()]+guard+am[m.start():]
+              print('candidate/time/repair guard applied')
+          if "_cand_title in globals().get('_SEEN_TITLES'" not in am:
+              m2=re.search(r'^(?P<ind>[ ]*)_cand_title\s*=\s*_templates\[.*$',am,re.M)
+              assert m2
               ind=m2.group('ind')
-              ins='\n'+ind+'if _cand_title in _seen_titles:\n'+ind+'    print("[loop-guard] same title repeated; stop revalidating")\n'+ind+'    break\n'+ind+'_seen_titles.add(_cand_title)'
+              ins='\n'+ind+"if _cand_title in globals().get('_SEEN_TITLES',set()):\n"+ind+'    print("[loop-guard] same title repeated; stop revalidating")\n'+ind+'    break\n'+ind+"globals().setdefault('_SEEN_TITLES',set()).add(_cand_title)"
               am=am[:m2.end()]+ins+am[m2.end():]
               print('seen-title break applied')
           p.write_text(am,encoding='utf-8')
@@ -56,7 +54,7 @@ jobs:
               print(('PASS' if good else 'FAIL'),kw,len(t),t)
               ok=ok and good
           am=pathlib.Path('amazon_hatena_poster.py').read_text(encoding='utf-8')
-          for needle in ['candidate/time limit (20 candidates','range(3)','if _cand_title in _seen_titles','fallback keyword/time limit']:
+          for needle in ['candidate/time limit (20 candidates','title repair limit (3)','same title repeated','fallback keyword/time limit']:
               print('GUARD',needle,needle in am)
               ok=ok and needle in am
           print('DIAG RESULT','PASS' if ok else 'FAIL')
@@ -69,5 +67,5 @@ jobs:
           git add title_seo_20261227.py amazon_hatena_poster.py
           if git diff --cached --quiet; then echo 'no changes'; exit 0; fi
           git diff --cached --stat
-          git commit -m 'fix: cap title repair loop at 3, candidates at 20/20min (diag verified)'
+          git commit -m 'fix: cap title repair at 3, candidates at 20/20min (diag verified)'
           git push
