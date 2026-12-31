@@ -93,24 +93,22 @@ class AffiliateBrowserExtractor:
                 page.goto(item_url, wait_until="domcontentloaded", timeout=timeout_sec * 1000)
                 time.sleep(1.5)
 
-                share_btn = page.locator("#affrt_br-button button, button:has-text('共有')")
+                share_btn = page.locator("#affrt_br-button button, button:has-text('共有')"); print(f"[Yahoo Browser] share button count={share_btn.count()} final_url_host={page.url.split('/')[2] if '://' in page.url else page.url}")
                 if share_btn.count() > 0 and share_btn.first.is_visible():
                     print("[Yahoo Browser] Clicking share button...")
                     share_btn.first.click()
                     time.sleep(1.0)
 
-                    copy_btn = page.locator("button:has-text('リンクをコピー'), button:has-text('コピー')")
+                    copy_btn = page.locator("button:has-text('リンクをコピー'), button:has-text('コピー')"); print(f"[Yahoo Browser] copy button count={copy_btn.count()}")
                     if copy_btn.count() > 0 and copy_btn.first.is_visible():
                         copy_btn.first.click()
                         time.sleep(0.5)
-                        clip_url = page.evaluate("navigator.clipboard.readText()")
+                        clip_url = page.evaluate("navigator.clipboard.readText()"); print(f"[Yahoo Browser] clipboard len={len(clip_url or '')} is_yahoo_jp={'yahoo.jp' in (clip_url or '')}")
                         if clip_url and ("yahoo.jp" in clip_url or "shopping.yahoo.co.jp" in clip_url):
-                            print(f"[Yahoo Browser] Successfully obtained official affiliate URL: {clip_url}")
-                            context.close()
                             return clip_url.strip()
 
             except Exception as e:
-                print(f"[Yahoo Browser] Warning during extraction: {e}")
+                print(f"[Yahoo Browser] Warning during extraction: {type(e).__name__}: {str(e)[:300]}")
             finally:
                 context.close()
 
