@@ -45,7 +45,7 @@ def _search_product_url(title):
         return None
     try:
         from yahoo_api import YahooShoppingAPI
-        for item in YahooShoppingAPI().search_items(q, results=5) or []:
+        for item in YahooShoppingAPI().search_items(q, hits=5) or []:
             url = item.get("url") or ""
             if _RAW_RE.match(url):
                 return url
