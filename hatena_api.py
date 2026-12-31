@@ -342,3 +342,10 @@ def _qg_orig_post(self, title, content, categories=None, is_draft=False, **kw):
             import re as _re_yahoo
             content = _re_yahoo.sub(r'<a\b[^>]*href="[^"]*(?:valuecommerce|shopping\.yahoo\.co\.jp|store\.shopping\.yahoo\.co\.jp)[^"]*"[^>]*>.*?</a>', '', content or '', flags=_re_yahoo.I | _re_yahoo.S)
     return _yahoo_orig_post_entry(self, title, content, categories=categories, is_draft=is_draft, **kw)
+
+# Correct arg order to match HatenaAPI.post_entry(title, html, is_draft, categories)
+_yahoo_wrapped_post_entry = _qg_orig_post
+
+
+def _qg_orig_post(self, title, content, is_draft=False, categories=None, **kw):
+    return _yahoo_wrapped_post_entry(self, title, content, categories=categories, is_draft=is_draft, **kw)
