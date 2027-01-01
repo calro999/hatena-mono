@@ -354,8 +354,8 @@ def _qg_orig_post(self, title, content, is_draft=False, categories=None, **kw):
 # Skip reservation/travel/feature. Title SEO, opening3, PR, red CTA real link,
 # FAQ product-specific x3, distinct images >=2. Block instead of publishing defects.
 _pr_prev_post = HatenaAPI.post_entry
-def _pr_post(self, title, content, is_draft=False, categories=None, **kw):
-    import re as _r
+def _pr_post(self, title, content=None, is_draft=False, categories=None, html_content=None, **kw):
+content = html_content if content is None else content;     import re as _r
     _cats = ' '.join(categories or [])
     if any(x in (title + _cats) for x in ('予約','トラベル','旅行','特集')):
         return _pr_prev_post(self, title, content, is_draft=is_draft, categories=categories, **kw)
