@@ -19,20 +19,60 @@ jobs:
         run: |
           pip install requests beautifulsoup4 playwright
           playwright install --with-deps chromium
-      - name: Yahoo official link unit test
+      - name: Yahoo issuer probe
         run: |
-          cat > /tmp/diag_yahoo.py <<'PY'
-          import os, re, sys
-          print('DIAG env_present YAHOO_CLIENT_ID=', bool(os.getenv('YAHOO_CLIENT_ID')), 'YAHOO_COOKIES_JSON=', bool(os.getenv('YAHOO_COOKIES_JSON')), flush=True)
-          from yahoo_official_link_20261231 import ensure_yahoo_official_link
-          title = 'アイリスオーヤマ 電気毛布 敷き毛布 洗える 140×80cm ベージュ EHB-1408 おすすめ'
-          html = '<article><h1>アイリスオーヤマ 電気毛布 敷き毛布 洗える 140×80cm ベージュ EHB-1408</h1><img src="https://example.com/ehb1408.jpg" alt="アイリスオーヤマ 電気毛布 敷き毛布 洗える 140×80cm ベージュ EHB-1408"><p>冬の寝具に便利な電気毛布です。</p><p><a href="https://www.amazon.co.jp/s?k=アイリスオーヤマ+電気毛布+EHB-1408">Amazonで見る</a></p></article>'
-          out = ensure_yahoo_official_link(title, html)
-          urls = re.findall(r'https?://yahoo\.jp/[^"<>\s]+', out or '')
-          print('DIAG_RESULT has_yahoo_jp=', bool(urls), flush=True)
-          for u in urls:
-              print('DIAG_RESULT yahoo_url=', u, flush=True)
-          print('DIAG_RESULT out_len=', len(out or ''), flush=True)
-          sys.exit(0 if urls else 2)
+          cat > /tmp/probe2.py <<'PY'
+          import re
+          from collections import Counter
+          from urllib.parse import urlparse
+          from affiliate_browser import YahooAffiliateLinkExtractor
+          from yahoo_api import YahooShoppingAPI
+          items = YahooShoppingAPI().search_items('アイリスオーヤマ 電気毛布 敷き毛布 140×80cm', hits=5) or []
+          url = items[0]['url'] if items else None
+          print('PROBE2 product_url', url, flush=True)
+          ex = YahooAffiliateLinkExtractor()
+          cookies = ex._load_cookies()
+          print('PROBE2 cookies', len(cookies), Counter(c.get('domain','') for c in cookies), flush=True)
+          from playwright.sync_api import sync_playwright
+          JS = """() => {
+            const info = e => ({tag:e.tagName,id:e.id||'',cls:(e.className||'').toString().slice(0,80),text:(e.innerText||e.textContent||'').trim().slice(0,60),aria:e.getAttribute('aria-label')||'',vis:!!(e.offsetWidth||e.offsetHeight)});
+            return {
+              title: document.title,
+              shareBtns: [...document.querySelectorAll('button')].filter(e=>/共有|シェア|share/i.test((e.innerText||'')+' '+(e.getAttribute('aria-label')||''))).map(info),
+              affrt: [...document.querySelectorAll('[id*=affrt],[class*=affrt],[id*=affiliate],[class*=affiliate]')].slice(0,10).map(info),
+              inputs: [...document.querySelectorAll('input')].map(e=>({id:e.id||'',cls:(e.className||'').toString().slice(0,60),valHost:(()=>{try{return new URL(e.value).host}catch(_){return (e.value||'').slice(0,20)}})(),valLen:(e.value||'').length})).filter(x=>x.valLen>10),
+              bodyHas: ['ログイン','ログアウト','マイページ','アフィリエイト','報酬','共有','リンクをコピー'].filter(w=>document.body.innerText.includes(w))
+            }
+          }"""
+          with sync_playwright() as p:
+              b = p.chromium.launch(headless=True)
+              for idx in range(3):
+                  ctx = b.new_context(locale='ja-JP', permissions=['clipboard-read','clipboard-write'])
+                  if cookies: ctx.add_cookies(cookies)
+                  page = ctx.new_page()
+                  try:
+                      resp = page.goto(url, wait_until='domcontentloaded', timeout=45000)
+                      page.wait_for_timeout(4000)
+                      d = page.evaluate(JS)
+                      print('PROBE2 page', idx, 'status', resp.status if resp else None, 'final', page.url[:100], d, flush=True)
+                      share = page.locator("button:has-text('共有')")
+                      print('PROBE2 share_count', share.count(), flush=True)
+                      if idx < share.count():
+                          share.nth(idx).scroll_into_view_if_needed()
+                          share.nth(idx).click(timeout=10000)
+                          page.wait_for_timeout(3000)
+                          d2 = page.evaluate(JS)
+                          print('PROBE2 after_share', idx, d2, flush=True)
+                          copy = page.locator("button:has-text('コピー')")
+                          print('PROBE2 copy_count', copy.count(), [copy.nth(i).inner_text()[:30] for i in range(min(copy.count(),5))], flush=True)
+                          if copy.count():
+                              copy.first.click(timeout=10000)
+                              page.wait_for_timeout(1500)
+                              clip = page.evaluate('navigator.clipboard.readText()')
+                              print('PROBE2 clipboard', idx, 'len', len(clip or ''), 'host', urlparse(clip or '').netloc, 'is_yahoo_jp', 'yahoo.jp' in (clip or ''), flush=True)
+                  except Exception as e:
+                      print('PROBE2 exc', idx, type(e).__name__, str(e)[:250], flush=True)
+                  ctx.close()
+              b.close()
           PY
-          PYTHONPATH="$PWD" python /tmp/diag_yahoo.py
+          PYTHONPATH="$PWD" python /tmp/probe2.py
