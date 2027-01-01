@@ -350,3 +350,24 @@ def _search_product_url(title):
             return url
     print('[yahoo-official] search: no product URL for any candidate', flush=True)
     return None
+
+# Helpers for the wrapper above (the original _search_product_url
+# inlined the API call; there was no _search_api/_search_playwright).
+def _search_api(q):
+    try:
+        from yahoo_api import YahooShoppingAPI
+        items = YahooShoppingAPI().search_items(q, hits=5) or []
+    except Exception as e:
+        print('[yahoo-official] search api error query=%r: %s: %s' % (q, type(e).__name__, str(e)[:160]), flush=True)
+        return None
+    print('[yahoo-official] search api query=%r items=%d' % (q, len(items)), flush=True)
+    for it in items:
+        u = (it or {}).get('url') or ''
+        if 'yahoo.co.jp' in u:
+            return u
+    return None
+
+
+def _search_playwright(q):
+    # _search_web already includes the Playwright fallback.
+    return None
