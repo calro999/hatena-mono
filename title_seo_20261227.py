@@ -967,3 +967,14 @@ def install(*args, **kwargs):
                     except Exception:
                         pass
     return r
+
+# v35 (2027-01-01 run 1923): _v32_ok accepted titles ending in a particle,
+# so fix_title returned them unchanged and validation failed with the sole
+# error title_truncated_end for several candidates. Reject truncated endings
+# (same set as title_issues) so fix_title replaces such titles.
+_v35_prev_ok=_v32_ok
+def _v32_ok(t, kw):
+    t=str(t or '').strip()
+    if t.endswith(tuple('のにをへとがはでやも')) or t.endswith(('、','。','・','ー','ことの')):
+        return False
+    return _v35_prev_ok(t, kw)
