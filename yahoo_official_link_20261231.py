@@ -235,3 +235,58 @@ def ensure_yahoo_official_link(title, html):
 
 def install(module=None):
     print('[yahoo-official] issuer installed into quality gate (issuance at post_entry only, final HTML once)', flush=True)
+
+# --- 20270101 fix run1925: search by product name, not article title ---
+# Run #1925 used the full article title as the Yahoo search query, so web
+# search returned HTTP 500 / 0 URLs and issuance was skipped before the
+# cookie/share/copy stage. Derive short product queries from the final HTML
+# (quoted product name, img alt, Amazon k=) and try them before the title.
+_pending_queries = []
+_orig_search_product_url = _search_product_url
+_orig_issue = _issue
+_orig_ensure2 = ensure_yahoo_official_link
+
+def _short_query(text):
+    text = _html.unescape(re.sub(r"<[^>]+>", " ", text or ""))
+    text = re.sub(r"【[^】]*】|\[[^\]]*\]", " ", text)
+    stop = {"送料無料", "日本製", "洗える", "公式", "正規品", "新品", "セール", "クーポン"}
+    toks = [t for t in re.split(r"[\s　/・,、]+", text) if t and t not in stop]
+    return " ".join(toks[:4])[:60]
+
+def _candidate_queries(title, html):
+    qs = []
+    for pat in (r"「([^」]{4,120})」", r'<img[^>]+alt="([^"]{4,120})"'):
+        for m in re.findall(pat, html or "", flags=re.I):
+            q = _short_query(m)
+            if q:
+                qs.append(q)
+    for m in re.findall(r"amazon\.[^\"']*[?&]k=([^&\"']+)", html or "", flags=re.I):
+        q = _short_query(unquote(m.replace("+", " ")))
+        if q:
+            qs.append(q)
+    qs.append(_clean_query(title))
+    out = []
+    for q in qs:
+        if q and q not in out:
+            out.append(q)
+    return out[:4]
+
+def _search_product_url(title):
+    for q in (_pending_queries or [_clean_query(title)]):
+        print(f"[yahoo-official] search candidate query={q!r}", flush=True)
+        url = _orig_search_product_url(q)
+        if url:
+            return url
+    return None
+
+def _issue(raw_url):
+    print("[yahoo-official] cookie configured=%s; share/copy/clipboard stage=%s" % (bool(os.getenv("YAHOO_COOKIES_JSON")), "starting" if raw_url else "skipped-no-product-url"), flush=True)
+    return _orig_issue(raw_url)
+
+def ensure_yahoo_official_link(title, html):
+    global _pending_queries
+    _pending_queries = _candidate_queries(title, html) if isinstance(html, str) else []
+    try:
+        return _orig_ensure2(title, html)
+    finally:
+        _pending_queries = []
