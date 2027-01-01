@@ -35,4 +35,4 @@ jobs:
           print('DIAG_RESULT out_len=', len(out or ''), flush=True)
           sys.exit(0 if urls else 2)
           PY
-          python /tmp/diag_yahoo.py
+          PYTHONPATH="$PWD" python /tmp/diag_yahoo.py
