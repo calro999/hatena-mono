@@ -22,17 +22,14 @@ jobs:
       - name: Yahoo issuer probe
         run: |
           cat > /tmp/probe2.py <<'PY'
-          import re
           from collections import Counter
           from urllib.parse import urlparse
-          from affiliate_browser import YahooAffiliateLinkExtractor
+          from affiliate_browser import AffiliateBrowserExtractor
           from yahoo_api import YahooShoppingAPI
           items = YahooShoppingAPI().search_items('アイリスオーヤマ 電気毛布 敷き毛布 140×80cm', hits=5) or []
           url = items[0]['url'] if items else None
           print('PROBE2 product_url', url, flush=True)
-          ex = YahooAffiliateLinkExtractor()
-          cookies = ex._load_cookies()
-          print('PROBE2 cookies', len(cookies), Counter(c.get('domain','') for c in cookies), flush=True)
+          ex = AffiliateBrowserExtractor()
           from playwright.sync_api import sync_playwright
           JS = """() => {
             const info = e => ({tag:e.tagName,id:e.id||'',cls:(e.className||'').toString().slice(0,80),text:(e.innerText||e.textContent||'').trim().slice(0,60),aria:e.getAttribute('aria-label')||'',vis:!!(e.offsetWidth||e.offsetHeight)});
@@ -48,21 +45,21 @@ jobs:
               b = p.chromium.launch(headless=True)
               for idx in range(3):
                   ctx = b.new_context(locale='ja-JP', permissions=['clipboard-read','clipboard-write'])
-                  if cookies: ctx.add_cookies(cookies)
+                  ex._load_cookies(ctx)
+                  cks = ctx.cookies()
+                  print('PROBE2 cookies', len(cks), Counter(c.get('domain','') for c in cks), flush=True)
                   page = ctx.new_page()
                   try:
                       resp = page.goto(url, wait_until='domcontentloaded', timeout=45000)
                       page.wait_for_timeout(4000)
-                      d = page.evaluate(JS)
-                      print('PROBE2 page', idx, 'status', resp.status if resp else None, 'final', page.url[:100], d, flush=True)
+                      print('PROBE2 page', idx, 'status', resp.status if resp else None, 'final', page.url[:100], page.evaluate(JS), flush=True)
                       share = page.locator("button:has-text('共有')")
                       print('PROBE2 share_count', share.count(), flush=True)
                       if idx < share.count():
                           share.nth(idx).scroll_into_view_if_needed()
                           share.nth(idx).click(timeout=10000)
                           page.wait_for_timeout(3000)
-                          d2 = page.evaluate(JS)
-                          print('PROBE2 after_share', idx, d2, flush=True)
+                          print('PROBE2 after_share', idx, page.evaluate(JS), flush=True)
                           copy = page.locator("button:has-text('コピー')")
                           print('PROBE2 copy_count', copy.count(), [copy.nth(i).inner_text()[:30] for i in range(min(copy.count(),5))], flush=True)
                           if copy.count():
