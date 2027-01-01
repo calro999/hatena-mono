@@ -290,3 +290,63 @@ def ensure_yahoo_official_link(title, html):
         return _orig_ensure2(title, html)
     finally:
         _pending_queries = []
+
+# 2027-01-01 diag: the single cleaned query (brand+category+size etc.)
+# can return 0 API hits (AND search), while shorter queries return
+# products (verified: full model query total=3, category total=1084,
+# API HTTP 200). Retry the API with progressively shorter queries
+# before falling back to the web/Playwright search page (HTTP 500).
+def _query_candidates_20270101(title):
+    q = _clean_query(title)
+    toks = [t for t in q.split() if t]
+    cands = []
+    def _add(s):
+        s = (s or '').strip()
+        if s and s not in cands:
+            cands.append(s)
+    _add(q)
+    # drop size/model-like tokens (digits, cm, x) keeping words
+    _add(' '.join(t for t in toks if not re.search(r'[0-9]', t)))
+    for n in (4, 3, 2):
+        if len(toks) > n:
+            _add(' '.join(toks[:n]))
+    return cands
+
+
+def _search_product_url(title):
+    cands = _query_candidates_20270101(title)
+    print('[yahoo-official] search candidates=%r' % (cands,), flush=True)
+    for q in cands:
+        url = _search_api(q)
+        if url:
+            print('[yahoo-official] search hit via api query=%r' % q, flush=True)
+            return url
+    if cands:
+        url = _search_web(cands[-1]) or _search_playwright(cands[-1])
+        if url:
+            return url
+    print('[yahoo-official] search: no product URL for any candidate', flush=True)
+    return None
+
+# Supersede the wrapper above: expand the HTML-derived pending
+# queries (img alt / Amazon k= / quoted name) as well as the title,
+# each with progressive shortening, API first.
+def _search_product_url(title):
+    bases = list(globals().get('_pending_queries') or []) + [title]
+    cands = []
+    for b in bases:
+        for q in _query_candidates_20270101(b):
+            if q not in cands:
+                cands.append(q)
+    print('[yahoo-official] search candidates=%r' % (cands,), flush=True)
+    for q in cands:
+        url = _search_api(q)
+        if url:
+            print('[yahoo-official] search hit via api query=%r' % q, flush=True)
+            return url
+    if cands:
+        url = _search_web(cands[-1]) or _search_playwright(cands[-1])
+        if url:
+            return url
+    print('[yahoo-official] search: no product URL for any candidate', flush=True)
+    return None
