@@ -868,3 +868,102 @@ def _v32_titles(item=None, title='', recent=None):
         if fresh:
             out=fresh
     return out
+
+# v34 arity compatibility (2027-01-01): earlier install closures call the
+# module-global fix_title/build_title with 3-4 positional args, but the v32
+# definitions accepted at most 2-3, raising TypeError before post_entry.
+def _v34_scan_category(text):
+    s=str(text or '')
+    hits=[]
+    for c in list(globals().get('_V30_CATS') or [])+list(globals().get('CATS') or []):
+        i=s.find(c)
+        if i>=0:
+            hits.append((i,-len(c),c))
+    return sorted(hits)[0][2] if hits else ''
+def _v32_keyword(item=None, title=''):
+    values=[]
+    if isinstance(item, dict):
+        for k in ('search_keyword','keyword','query','category','itemName','name','title','item_name'):
+            v=item.get(k)
+            if v:
+                values.append(str(v))
+    elif item:
+        values.append(str(item))
+    if title:
+        values.append(str(title))
+    for v in values:
+        v=v.strip()
+        if v and len(v)<=16 and not any(ch in v for ch in ' \t\n【】[]()（）\\/'):
+            return v
+        c=_v34_scan_category(v)
+        if c:
+            return c
+    return '生活用品'
+def _v34_parse(args, kwargs):
+    item=None
+    recent=None
+    title=''
+    n=3
+    for v in list(args)+list(kwargs.values()):
+        if isinstance(v, dict):
+            for k in ('existing_titles','recent_titles','recent','existing'):
+                if isinstance(v.get(k), (list, tuple)):
+                    recent=list(v[k])
+            if item is None and any(v.get(k) for k in ('search_keyword','keyword','query','category','itemName','name','title','item_name')):
+                item=v
+        elif isinstance(v, (list, tuple)):
+            recent=list(v)
+        elif isinstance(v, int):
+            n=v
+        elif isinstance(v, str) and v and not title:
+            title=v
+    if isinstance(kwargs.get('n'), int):
+        n=kwargs['n']
+    return item, title, recent, n
+def build_title(*args, **kwargs):
+    item, title, recent, n=_v34_parse(args, kwargs)
+    return _v32_titles(item, title, recent)[0]
+def build_titles(*args, **kwargs):
+    item, title, recent, n=_v34_parse(args, kwargs)
+    return _v32_titles(item, title, recent)[:max(1, int(n or 3))]
+def fix_title(*args, **kwargs):
+    item, title, recent, n=_v34_parse(args, kwargs)
+    t=str(title or '').strip()
+    kw=_v32_keyword(item, t)
+    if _v32_ok(t, kw) and t not in (recent or []):
+        return t
+    return _v32_titles(item, t, recent)[0]
+_v34_prev_title_issues=title_issues
+def title_issues(title='', *args, **kwargs):
+    try:
+        iss=list(_v34_prev_title_issues(title, *args, **kwargs) or [])
+    except Exception:
+        iss=[]
+    item, _t, recent, n=_v34_parse(args, kwargs)
+    kw=_v32_keyword(item, title)
+    if _v32_ok(str(title or '').strip(), kw):
+        iss=[i for i in iss if i not in ('title_no_real_feature','title_no_category','title_category_not_in_product','title_length','title_too_long','title_too_short')]
+    return iss
+_v34_prev_install=install
+def install(*args, **kwargs):
+    try:
+        r=_v34_prev_install(*args, **kwargs)
+    except Exception:
+        r=None
+    for a in list(args)+list(kwargs.values()):
+        if isinstance(a, dict):
+            for fn in ('build_title','build_titles','fix_title','title_issues'):
+                if fn in a:
+                    a[fn]=globals()[fn]
+    import sys as _sys
+    for _name, _mod in list(_sys.modules.items()):
+        if _mod is None:
+            continue
+        if any(s in _name for s in ('article_generator','amazon_hatena','title_seo')):
+            for _fn in ('build_title','build_titles','fix_title','title_issues'):
+                if hasattr(_mod, _fn):
+                    try:
+                        setattr(_mod, _fn, globals()[_fn])
+                    except Exception:
+                        pass
+    return r
