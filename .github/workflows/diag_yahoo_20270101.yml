@@ -19,54 +19,19 @@ jobs:
         run: |
           pip install requests beautifulsoup4 playwright
           playwright install --with-deps chromium
-      - name: Yahoo issuer network probe
+      - name: Yahoo reward probe
         run: |
-          cat > /tmp/probe3.py <<'PY'
-          from urllib.parse import urlparse
-          from affiliate_browser import AffiliateBrowserExtractor
-          from yahoo_api import YahooShoppingAPI
-          items = YahooShoppingAPI().search_items('アイリスオーヤマ 電気毛布 敷き毛布 140×80cm', hits=5) or []
-          url = items[0]['url']
-          print('PROBE3 product_url', url, flush=True)
-          ex = AffiliateBrowserExtractor()
-          from playwright.sync_api import sync_playwright
-          JS = """() => {
-            const vis = e => !!(e.offsetWidth||e.offsetHeight);
-            return {
-              dialogs: [...document.querySelectorAll('[role=dialog],dialog')].filter(vis).map(e=>(e.innerText||'').trim().slice(0,400)),
-              inputs: [...document.querySelectorAll('input,textarea')].filter(vis).map(e=>({id:e.id||'',cls:(e.className||'').toString().slice(0,50),host:(()=>{try{return new URL(e.value).host}catch(_){return ''}})(),len:(e.value||'').length,yahooJp:(e.value||'').includes('yahoo.jp')})).filter(x=>x.len>10),
-              affBar: (document.querySelector('#aff_bar')?.innerText||'').trim().slice(0,300),
-              linksYahooJp: [...document.querySelectorAll('a[href*=\"yahoo.jp\"]')].length
-            }
-          }"""
-          with sync_playwright() as p:
-              b = p.chromium.launch(headless=True)
-              ctx = b.new_context(locale='ja-JP', permissions=['clipboard-read','clipboard-write'])
-              ex._load_cookies(ctx)
-              page = ctx.new_page()
-              events = []
-              page.on('response', lambda r: events.append((r.status, urlparse(r.url).netloc + urlparse(r.url).path)))
-              page.on('console', lambda m: print('PROBE3 console', m.type, m.text[:200], flush=True) if m.type in ('error','warning') else None)
-              resp = page.goto(url, wait_until='domcontentloaded', timeout=45000)
-              page.wait_for_timeout(5000)
-              print('PROBE3 loaded', resp.status if resp else None, page.evaluate(JS), flush=True)
-              events.clear()
-              btn = page.locator('#affiliates-bar-share-button')
-              print('PROBE3 aff_share_count', btn.count(), flush=True)
-              btn.first.scroll_into_view_if_needed()
-              btn.first.click(timeout=10000)
-              for wait in (1000, 3000, 6000, 10000):
-                  page.wait_for_timeout(wait)
-                  print('PROBE3 after_share_wait', wait, page.evaluate(JS), flush=True)
-                  print('PROBE3 net', events[-30:], flush=True)
-              copy = page.locator("button:has-text('コピー')")
-              print('PROBE3 copy_count', copy.count(), flush=True)
-              if copy.count():
-                  events.clear()
-                  copy.first.click(timeout=10000)
-                  page.wait_for_timeout(3000)
-                  clip = page.evaluate('navigator.clipboard.readText()')
-                  print('PROBE3 clipboard len', len(clip or ''), 'host', urlparse(clip or '').netloc, 'is_yahoo_jp', 'yahoo.jp' in (clip or ''), 'net', events[-20:], flush=True)
-              b.close()
+          cat > /tmp/probe4.py <<'PY'
+          import os, requests
+          appid=os.getenv('YAHOO_CLIENT_ID','')
+          for q in ['アイリスオーヤマ 電気毛布 敷き毛布 140×80cm','電気毛布']:
+              r=requests.get('https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch',params={'appid':appid,'query':q,'results':10,'in_stock':'true'},timeout=20)
+              d=r.json(); hits=d.get('hits') or []
+              print('PROBE4',q,'status',r.status_code,'hits',len(hits),flush=True)
+              if hits: print('PROBE4 keys',sorted(hits[0].keys()),flush=True)
+              for h in hits:
+                  print('PROBE4 item',{k:h.get(k) for k in h if 'affil' in k.lower() or 'rate' in k.lower() or 'reward' in k.lower() or k in ('name','url','price')},flush=True)
+          import affiliate_browser as ab
+          print('PROBE4 extractor_methods',[n for n in dir(ab.AffiliateBrowserExtractor) if not n.startswith('_')],flush=True)
           PY
-          PYTHONPATH="$PWD" python /tmp/probe3.py
+          PYTHONPATH="$PWD" python /tmp/probe4.py
