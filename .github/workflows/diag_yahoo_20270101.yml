@@ -1,0 +1,38 @@
+name: diag_yahoo_20270101
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
+  YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          pip install requests beautifulsoup4 playwright
+          playwright install --with-deps chromium
+      - name: Yahoo official link unit test
+        run: |
+          cat > /tmp/diag_yahoo.py <<'PY'
+          import os, re, sys
+          print('DIAG env_present YAHOO_CLIENT_ID=', bool(os.getenv('YAHOO_CLIENT_ID')), 'YAHOO_COOKIES_JSON=', bool(os.getenv('YAHOO_COOKIES_JSON')), flush=True)
+          from yahoo_official_link_20261231 import ensure_yahoo_official_link
+          title = 'アイリスオーヤマ 電気毛布 敷き毛布 洗える 140×80cm ベージュ EHB-1408 おすすめ'
+          html = '<article><h1>アイリスオーヤマ 電気毛布 敷き毛布 洗える 140×80cm ベージュ EHB-1408</h1><img src="https://example.com/ehb1408.jpg" alt="アイリスオーヤマ 電気毛布 敷き毛布 洗える 140×80cm ベージュ EHB-1408"><p>冬の寝具に便利な電気毛布です。</p><p><a href="https://www.amazon.co.jp/s?k=アイリスオーヤマ+電気毛布+EHB-1408">Amazonで見る</a></p></article>'
+          out = ensure_yahoo_official_link(title, html)
+          urls = re.findall(r'https?://yahoo\.jp/[^"<>\s]+', out or '')
+          print('DIAG_RESULT has_yahoo_jp=', bool(urls), flush=True)
+          for u in urls:
+              print('DIAG_RESULT yahoo_url=', u, flush=True)
+          print('DIAG_RESULT out_len=', len(out or ''), flush=True)
+          sys.exit(0 if urls else 2)
+          PY
+          python /tmp/diag_yahoo.py
