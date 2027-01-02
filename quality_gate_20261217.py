@@ -1650,17 +1650,32 @@ def apply_item(*a, **k):
             h = dedupe_faq(fix_opening(h, t))
         except Exception:
             pass
-        # 3. PR直後（paras[4]）に楽天赤CTAがなければ挿入
-        _ps = re.findall(r'<p[^>]*>.*?</p>', h, flags=re.S | re.I)
+        # 2-2. 先頭に「価格：...」が入ってPRがp[4]にズレている場合、PRの後ろへ移してp[0..2]冒頭3行＋p[3]PRを確定
+        _ps0 = re.findall(r'<p[^>]*>.*?</p>', h, flags=re.S | re.I)
         _plain = lambda x: re.sub(r'<[^>]+>', '', x)
+        if len(_ps0) >= 5 and _plain(_ps0[0]).strip().startswith('価格：') and 'PR' in _plain(_ps0[4])[:8]:
+            _price_p = _ps0[0]
+            h = h.replace(_price_p, '', 1)
+            h = h.replace(_ps0[4], _ps0[4] + _price_p, 1)
+        # 3. PR直後（paras[4]）に楽天赤CTAを固定（ネストなしの単独<p>）
+        _ps = re.findall(r'<p[^>]*>.*?</p>', h, flags=re.S | re.I)
         if len(_ps) >= 4 and 'PR' in _plain(_ps[3])[:8]:
-            _need_cta = len(_ps) < 5 or not (re.search(r'background\s*:\s*#(?:e60012|c0392b|d32f2f)', _ps[4], re.I) and re.search(r'href="https://hb\.afl\.rakuten', _ps[4]))
-            if _need_cta:
+            _is_red_rakuten = lambda p: bool(re.search(r'background\s*:\s*#(?:e60012|c0392b|d32f2f)', p, re.I) and re.search(r'href="https://hb\.afl\.rakuten', p))
+            if len(_ps) < 5 or not _is_red_rakuten(_ps[4]):
                 _rak = _d30_hrefs(h, r'hb\.afl\.rakuten\.co\.jp')
                 _rurl = _rak[0] if _rak else str(src_it.get('rakuten_url') or src_it.get('url') or '')
                 if _rurl and 'hb.afl.rakuten' in _rurl:
                     _cta_p = f'<p style="text-align:center;margin:20px 0;"><a href="{_rurl}" target="_blank" rel="nofollow sponsored noopener" style="display:inline-block;background:#d32f2f;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">楽天市場で価格と在庫を見る</a></p>'
                     h = h.replace(_ps[3], _ps[3] + _cta_p, 1)
+        # 4. タイトル禁止表現（_BANNED_TITLE）除去と実在型番・仕様の保持
+        try:
+            from quality_rules import _BANNED_TITLE as _BT_QR
+            for _bw in _BT_QR:
+                if _bw in t:
+                    t = t.replace(_bw, '').strip()
+            t = re.sub(r'[｜|・\s]+$', '', t).strip()
+        except Exception:
+            pass
         r['title'] = t
         r['html'] = h
     return r

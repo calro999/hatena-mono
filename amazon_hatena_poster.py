@@ -334,7 +334,19 @@ def main():
             print(f"Validation FAILED for '{clean_title}'. Trying next candidate. Errors: {val_errors}")
             continue
 
-        # 公開前チェック相当の自己検証（落ちる候補は早期に捨てる）
+        # 最終HTML確定（品質ゲート＆整形適用後）に対して公開前自己検証を実行
+        try:
+            import quality_gate_20261217 as _qg_final_mod
+            _res_final = _qg_final_mod.apply_item({"title": title, "html": article_content, "item": target_item})
+            if isinstance(_res_final, dict):
+                title = _res_final.get("title") or title
+                article_content = _res_final.get("html") or article_content
+        except Exception as _qe:
+            print(f"[final-html-apply] warn: {type(_qe).__name__}")
+        from quality_rules import _BANNED_TITLE as _BT_CHK
+        if any(_bw in title for _bw in _BT_CHK):
+            print(f"[self-check] Skipping '{clean_title[:30]}': banned phrase in final title '{title[:30]}'")
+            continue
         _plain_txt_chk = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", article_content or "")).strip()
         _plain_len_chk = len(_plain_txt_chk)
         _half_txt_chk = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", (article_content or "")[:max(1, len(article_content or "") // 2)])).strip()

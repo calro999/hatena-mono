@@ -113,35 +113,33 @@ class ArticleGenerator:
 
     def generate_title(self, product, existing_titles=None, *args, **kwargs):
         import hashlib, re as _re
-        from quality_rules import category_for_title, BANNED_TITLE_PHRASES
+        from quality_rules import category_for_title, BANNED_TITLE_PHRASES, _BANNED_TITLE
         raw = product.get("title") or product.get("name") or ""
         kw = product.get("keyword") or ""
         cat = product.get("category") or category_for_title(raw + " " + kw)
-        short = _re.sub(r"【[^】]*】|\[[^\]]*\]", "", raw)
-        short = _re.split(r"[|｜/／]", short)[0].strip()
-        short = _re.sub(r"[0-9,]+円.*$", "", short).strip()
-        if len(short) > 30:
-            short = (short[:30].rsplit(' ', 1)[0] if len(short) > 30 and ' ' in short[:30] else short[:30])
+        short = _re.sub(r"【[^】]*】|\[[^\]]*\]", " ", raw)
+        short = _re.sub(r"(?:最大|ポイント|P)?\s*\d+(?:\.\d+)?\s*(?:倍|%OFF|％OFF|円引き|OFF)|クーポン(?:配布|対象|で)?|期間限定|送料無料|楽天\d+位|SALE|セール|新春\S*|年末\S*", " ", short, flags=_re.I)
+        short = _re.split(r"[|｜/／]", short)[0]
+        short = _re.sub(r"[0-9,]+円.*$", "", short)
+        short = _re.sub(r"\s+", " ", short).strip()
+        if len(short) > 26:
+            short = (short[:26].rsplit(' ', 1)[0] if ' ' in short[:26] else short[:26]).strip()
         noun = kw or cat
         hooks = [
-            f"{noun}選びで迷わない｜{short}が選ばれる理由",
-            f"{noun}の悩みを軽くする｜{short}の向き不向きを解説",
-            f"毎日の手間がぐっと減る｜{short}の選び方ガイド",
-            f"買う前に知りたい本音｜{short}の向く人・向かない人",
-            f"{noun}の不満を解消｜{short}で変わる毎日",
-            f"失敗しない{noun}選び｜{short}は本当に買いか検証",
-            f"置き場所もお手入れも安心｜{short}をチェック",
+            f"毎日の{noun}の不満を軽くする｜{short}が選ばれる理由",
+            f"暮らしの手間を減らしたい人へ｜{short}で変わる日常",
             f"長く使える{noun}を探す人へ｜{short}の決め手",
-            f"価格に見合うか気になる人へ｜{short}を解説",
-            f"迷ったらここを見る｜{short}の選び方ポイント",
-            f"日々のストレスを減らす｜{short}の活用ポイント",
-            f"{noun}を見直したい人へ｜{short}のメリットと注意点",
+            f"置き場所もお手入れも無理なく｜{short}の実力",
+            f"日々の負担をそっと減らす｜{short}の活用ポイント",
+            f"迷ったらここを見る｜{short}の向いている暮らし",
+            f"毎日使う{noun}だからこそ｜{short}を選ぶ基準",
+            f"価格と性能の釣り合いを見る｜{short}の実用ポイント",
         ]
         seed = int(hashlib.md5((raw + kw).encode()).hexdigest()[:8], 16)
         existing = existing_titles if isinstance(existing_titles, list) else (product.get('existing_titles') or [])
         for i in range(len(hooks)):
             t = hooks[(seed + i) % len(hooks)]
-            if any(p in t for p in BANNED_TITLE_PHRASES):
+            if any(p in t for p in BANNED_TITLE_PHRASES) or any(w in t for w in _BANNED_TITLE):
                 continue
             if _re.search(r"[0-9,]+円", t):
                 continue
@@ -366,10 +364,11 @@ class ArticleGenerator:
             if _us and _us.startswith("http") and _us not in imgs_list:
                 imgs_list.append(_us)
         parts = []
-        # 冒頭3行（ディスクリプション用・商品名を出さず問題提起）→ 4番目PR → 5番目赤CTA
+        # 冒頭3行（ディスクリプション用・商品名を出さず問題提起＋前半性能説明）→ 4番目PR → 5番目赤CTA
+        _lead_feat = (feats[0] if feats else (cat or "暮らし"))[:40]
         parts.append(f'<p>毎日の{esc(cat or "暮らし")}で「もう少しラクにできたらいいのに」と感じる場面はありませんか。</p>')
-        parts.append('<p>毎日使うものだからこそ、使いやすさと価格のバランスが合わないと小さなストレスが積み重なります。</p>')
-        parts.append(f'<p>そんな悩みをスッキリ整理するために、{esc(price_label)}で選べる注目モデルの仕様と向く人・向かない人をまとめました。</p>')
+        parts.append('<p>毎日使うものだからこそ、機能や使い勝手と価格のバランスが合わないと小さな手間が積み重なります。</p>')
+        parts.append(f'<p>そこで、{esc(_lead_feat)}などの性能を備えた注目モデル（{esc(price_label)}）について、向く人・向かない人と選び方の基準をまとめました。</p>')
         parts.append('<p style="font-size:0.8em;color:#888;">【PR】本記事にはアフィリエイトリンクを含みます。</p>')
         _r_cta = cta("rakuten")
         if _r_cta:
