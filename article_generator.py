@@ -236,14 +236,20 @@ class ArticleGenerator:
             _rev_cnt = product.get("review_count") or product.get("reviewCount") or 0
             _rev_txt = f"（評価★{_rev_avg}／レビュー{_rev_cnt}件）" if _rev_avg and _rev_cnt else ""
             _cap_clean = _re.sub(r"\s+", " ", str(caption or "")).strip()
-            _cap_sents = [s.strip() for s in _re.split(r"[。！？\n]+", _cap_clean) if len(s.strip()) >= 8]
+            _raw_caps = [s.strip() for s in _re.split(r"[。！？\n]+", _cap_clean) if len(s.strip()) >= 8]
+            _cap_sents = list(dict.fromkeys(_raw_caps))[:8]
             _spec_matches = _re.findall(r"\b[0-9]+(?:[.,][0-9]+)?\s*(?:L|ml|W|mAh|畳|cm|mm|kg|g|時間|分|回|段階|GB|TB|Hz|V|Ah)\b", f"{title_raw} {_cap_clean}", _re.I)
             _specs_str = "・".join(dict.fromkeys([s.replace(" ", "") for s in _spec_matches])) if _spec_matches else (_spec_tok or cat)
-            feat_list = [str(f).strip() for f in feats if str(f).strip()]
-            f1 = feat_list[0] if len(feat_list) > 0 else (_cap_sents[0] if len(_cap_sents) > 0 else f"{cat}としての基本性能")
-            f2 = feat_list[1] if len(feat_list) > 1 else (_cap_sents[1] if len(_cap_sents) > 1 else f"{_specs_str}の仕様バランス")
-            f3 = feat_list[2] if len(feat_list) > 2 else (_cap_sents[2] if len(_cap_sents) > 2 else f"{price_label}帯での実用性")
-            _cap_detail = "。".join(_cap_sents[:3]) + ("。" if _cap_sents else "")
+            feat_list = list(dict.fromkeys([str(f).strip() for f in feats if str(f).strip()]))
+            f1 = feat_list[0] if len(feat_list) > 0 else f"{cat}としての基本性能"
+            f2 = feat_list[1] if len(feat_list) > 1 else f"{_specs_str}の仕様バランス"
+            f3 = feat_list[2] if len(feat_list) > 2 else f"{price_label}帯での実用性"
+            _extra_feats = feat_list[3:]
+            _c0 = (_cap_sents[0] + "。") if len(_cap_sents) > 0 else ""
+            _c1 = (_cap_sents[1] + "。") if len(_cap_sents) > 1 else ""
+            _c2 = (_cap_sents[2] + "。") if len(_cap_sents) > 2 else ""
+            _c_mid = "。".join(_cap_sents[3:6]) + ("。" if len(_cap_sents) > 3 else "")
+            _c_tail = "。".join(_cap_sents[6:8]) + ("。" if len(_cap_sents) > 6 else "")
             data = {
                 "title": "", "_fallback": True,
                 "conclusion": (
@@ -253,25 +259,38 @@ class ArticleGenerator:
                     f"商品データの仕様と自分の生活動線が一致するかどうかを基準に選ぶのが失敗しないコツです。"
                 ),
                 "merits": [
-                    f"1つ目の使い勝手・性能ポイントである「{f1}」は、日常の作業負担を軽くしたい場面でメリットを発揮します。{_cap_sents[0] + '。' if len(_cap_sents) > 0 else ''}実際に使うシーンを想定したとき、手間のかかる工程を減らせるかどうかが満足度を大きく左右します。",
-                    f"2つ目のポイントである「{f2}」により、{cat}に求められる安定感や扱いやすさを確保しやすくなります。{_cap_sents[1] + '。' if len(_cap_sents) > 1 else ''}仕様値（{_specs_str}）が用途と噛み合っていれば、毎日のルーティンの中でストレスなく使い続けられます。",
-                    f"3つ目は、{price_label}という価格帯と機能面（{f3}）のバランスです。{_cap_sents[2] + '。' if len(_cap_sents) > 2 else ''}{_shop}で案内されている仕様{_rev_txt}を踏まえると、必要な要素に絞って検討したい人にとって比較しやすい構成になっています。",
+                    f"1つ目の使い勝手・性能ポイントである「{f1}」は、日常の作業負担を軽くしたい場面でメリットを発揮します。{_c0}実際に使うシーンを想定したとき、手間のかかる工程を減らせるかどうかが満足度を大きく左右します。",
+                    f"2つ目のポイントである「{f2}」により、{cat}に求められる安定感や扱いやすさを確保しやすくなります。{_c1}仕様値（{_specs_str}）が用途と噛み合っていれば、毎日のルーティンの中でストレスなく使い続けられます。",
+                    f"3つ目は、{price_label}という価格帯と機能面（{f3}）のバランスです。{_c2}{_shop}で案内されている仕様{_rev_txt}を踏まえると、必要な要素に絞って検討したい人にとって比較しやすい構成になっています。",
                 ],
                 "demerits": [
                     f"仕様（{_specs_str}）や本体サイズに対して、実際の設置場所・収納スペースが狭いと出し入れが面倒に感じることがあります。購入前に置き場所の寸法を測っておくことが欠かせません。",
-                    f"価格{price_label}に見合うかどうかは使用頻度に左右されます。たまにしか使わない場合や、商品説明（{_cap_detail[:80]}）に書かれた対応条件と合わない場合はオーバースペックになる可能性があります。",
+                    f"価格{price_label}に見合うかどうかは使用頻度に左右されます。たまにしか使わない場合や、商品説明に書かれた対応条件と合わない場合はオーバースペックになる可能性があります。",
                 ],
                 "compatibility": (
                     f"導入前には、{title_raw[:35]}の仕様（{_specs_str}）と使用する環境の条件を照らし合わせておくことが大切です。"
-                    f"{_cap_detail}電源・対応規格・付属品・お手入れに必要なスペースまで先に確認しておけば、届いてからのミスマッチを防ぎやすくなります。"
-                    f"また、{_shop}の商品ページに記載された送料や配送日数、初期不良・保証の案内もあわせて確認しておくと安心です。"
+                    f"{_c_mid}電源・対応規格・付属品・お手入れに必要なスペースまで先に確認しておけば、届いてからのミスマッチを防ぎやすくなります。"
                 ),
+                "extra_sections": [
+                    (
+                        "仕様から見る選び方と向いている生活シーン",
+                        f"{title_raw[:35]}を検討するうえで押さえたいのは、実在スペック（{_specs_str}）と日々の使い方の相性です。"
+                        f"たとえば「{f1}」や「{f2}」といった設計は、毎日の家事や作業のちょっとした手間を減らしたい暮らしに向いています。"
+                        + (f"また、{ '・'.join(_extra_feats) }といった点も選定時の比較ポイントになります。" if _extra_feats else "")
+                        + f"価格{price_label}{_rev_txt}という条件と照らし合わせ、同じ{cat}の中でも自分の優先事項（サイズ感・機能・メンテナンス性）に合うかを見極めるのが納得のいく選び方です。"
+                    ),
+                    (
+                        "設置・お手入れ・購入前のチェックリスト",
+                        f"{_c_tail}オンラインで{cat}を選ぶ際は、実物を手に取れないぶん、設置場所の幅・奥行き・高さと周辺スペースを事前に確認しておくことが重要です。"
+                        f"さらに、日々のお手入れで汚れやすいパーツの有無や拭き取りやすさ、{_shop}の販売ページに案内されている送料・配送日数・初期不良時のサポート手順まで確認しておけば、届いてすぐ安心して使い始められます。"
+                    ),
+                ],
                 "spec_rows": [
                     ["カテゴリー", cat],
                     ["主な仕様", _specs_str],
                     ["販売ショップ", _shop],
                     ["参考価格", price_label],
-                    ["特徴", (f"{f1} / {f2}")[:80]],
+                    ["特徴", " / ".join(feat_list)[:100]],
                 ],
                 "faq": [
                     {"q": f"{title_raw[:20]}（{_spec_tok or cat}）の価格と選び方の基準は？", "a": f"参考価格は{price_label}{_rev_txt}です。仕様（{_specs_str}）と「{f1[:30]}」の特徴が、普段の使い方や解決したい悩みに合っているかを基準に選ぶと納得しやすくなります。"},
@@ -368,6 +387,9 @@ class ArticleGenerator:
         parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in demerits if d) + "</ul>")
         if data.get("compatibility"):
             parts.append(f"<p>{esc(data.get('compatibility'))}</p>")
+        for _sh, _sb in (data.get("extra_sections") or []):
+            if _sh and _sb:
+                parts.append(f"<h2>{esc(_sh)}</h2><p>{esc(_sb)}</p>")
         parts.append(cta("amazon"))
         faq_html = "<h2>よくある質問（FAQ）</h2>"
         for i, item in enumerate(faq[:3], 1):
