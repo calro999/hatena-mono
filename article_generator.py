@@ -285,39 +285,55 @@ class ArticleGenerator:
         return (len(errors) == 0, errors)
 
     def _generate_with_gemini(self, prompt: str) -> Optional[str]:
-        api_key = os.environ.get("GEMINI_API_KEY")
-        if not api_key:
+        api_keys = []
+        for _env_name in ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4", "GEMINI_API_KEYS"]:
+            _val = os.environ.get(_env_name, "").strip()
+            if not _val:
+                continue
+            for _part in _val.split(","):
+                _k = _part.strip()
+                if _k and _k not in api_keys:
+                    api_keys.append(_k)
+        if not api_keys:
             return None
-        
-        for model_name in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash"]:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-            headers = {"Content-Type": "application/json"}
-            payload = {
-                "contents": [{
-                    "parts": [{
-                        "text": "あなたは商品情報を客観的に紹介する編集者です。体験談・一人称は禁止。" + prompt
-                    }]
-                }],
-                "generationConfig": {
-                    "temperature": 0.7,
-                    "maxOutputTokens": 4096
+
+        models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash"]
+        for key_idx, api_key in enumerate(api_keys, 1):
+            key_quota_hit = False
+            for model_name in models:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+                headers = {"Content-Type": "application/json"}
+                payload = {
+                    "contents": [{
+                        "parts": [{
+                            "text": "あなたは商品情報を客観的に紹介する編集者です。体験談・一人称は禁止。" + prompt
+                        }]
+                    }],
+                    "generationConfig": {
+                        "temperature": 0.7,
+                        "maxOutputTokens": 4096
+                    }
                 }
-            }
-            if "2.5" in model_name:
-                payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
-            try:
-                resp = requests.post(url, headers=headers, json=payload, timeout=30)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    candidate = data.get("candidates", [{}])[0]
-                    parts = candidate.get("content", {}).get("parts", [])
-                    text = "".join(p.get("text", "") for p in parts if p.get("text")).strip()
-                    if len(text) > 200:
-                        return text
-                else:
-                    print(f"Gemini API ({model_name}) returned status {resp.status_code}: {resp.text[:100]}")
-            except Exception as e:
-                print(f"Gemini API ({model_name}) error: {e}")
+                if "2.5" in model_name:
+                    payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
+                try:
+                    resp = requests.post(url, headers=headers, json=payload, timeout=30)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        candidate = data.get("candidates", [{}])[0]
+                        parts = candidate.get("content", {}).get("parts", [])
+                        text = "".join(p.get("text", "") for p in parts if p.get("text")).strip()
+                        if len(text) > 200:
+                            return text
+                    else:
+                        print(f"Gemini API (key#{key_idx}/{model_name}) returned status {resp.status_code}: {resp.text[:100]}")
+                        if resp.status_code == 429:
+                            key_quota_hit = True
+                            break
+                except Exception as e:
+                    print(f"Gemini API (key#{key_idx}/{model_name}) error: {e}")
+            if key_quota_hit and key_idx < len(api_keys):
+                print(f"Gemini API key#{key_idx} hit 429 quota; switching to key#{key_idx + 1}...")
         return None
 
     def final_review(self, title: str, price: str, content: str, item: Optional[Dict[str, Any]] = None, posted_cache=None) -> bool:
