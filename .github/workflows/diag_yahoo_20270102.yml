@@ -24,9 +24,7 @@ jobs:
           cat > /tmp/diag_yahoo.py <<'PY'
           import os, json, re, requests, inspect
           from yahoo_official_link_20261231 import ensure_yahoo_official_link
-          from affiliate_browser import AffiliateBrowserExtractor
           print('DIAG sig',inspect.signature(ensure_yahoo_official_link),flush=True)
-          ex=AffiliateBrowserExtractor()
           raw=os.getenv('YAHOO_COOKIES_JSON','')
           try:
               data=json.loads(raw) if raw else []
@@ -44,9 +42,10 @@ jobs:
           ok=False
           for i,h in enumerate(hits[:3]):
               url=h.get('url')
-              print('DIAG try',i,'rate',h.get('affiliateRate'),'url',url,flush=True)
+              title=h.get('name') or 'sample'
+              print('DIAG try',i,'rate',h.get('affiliateRate'),'url',url,'title',title[:80],flush=True)
               html='<div><p>sample</p><a href="'+url+'">Yahoo shopping</a></div>'
-              out=ensure_yahoo_official_link(ex,html)
+              out=ensure_yahoo_official_link(title,html)
               links=re.findall(r'href="(https?://[^"]+)"',out)
               yj=[u for u in links if 'yahoo.jp' in u]
               print('DIAG result',i,'has_yahoo_jp',bool(yj),'yahoo_jp_links',yj,'all_links',links,flush=True)
