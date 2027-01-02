@@ -19,66 +19,49 @@ jobs:
         run: |
           pip install requests beautifulsoup4 playwright
           playwright install --with-deps chromium
-      - name: Yahoo affiliate share probe
+      - name: Yahoo high rate probe
         run: |
-          cat > /tmp/probe.py <<'PY'
+          cat > /tmp/probe3.py <<'PY'
           import os, re, requests
           from urllib.parse import urlparse
           from affiliate_browser import AffiliateBrowserExtractor
           from playwright.sync_api import sync_playwright
           appid=os.getenv('YAHOO_CLIENT_ID','')
-          r=requests.get('https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch',params={'appid':appid,'query':'wireless earphone','results':20},timeout=30)
-          hits=sorted([h for h in (r.json().get('hits') or []) if h.get('url')],key=lambda h:-(h.get('affiliateRate') or 0))
-          url=hits[0].get('url')
-          print('PROBE2 url',url,'rate',hits[0].get('affiliateRate'),flush=True)
+          allhits=[]
+          for q in ['wireless earphone','skincare','protein','game software','shoes']:
+              r=requests.get('https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch',params={'appid':appid,'query':q,'results':20},timeout=30)
+              hs=[h for h in (r.json().get('hits') or []) if h.get('url')]
+              print('PROBE3 query',q,'maxrate',max([h.get('affiliateRate') or 0 for h in hs],default=None),flush=True)
+              allhits+=hs
+          allhits=sorted(allhits,key=lambda h:-(h.get('affiliateRate') or 0))
           ex=AffiliateBrowserExtractor()
-          def dialog_and_copy(page,label):
-              page.wait_for_timeout(4000)
-              texts=page.evaluate("""()=>{const out=[];for(const e of document.querySelectorAll('div,span,p,button,a,input,textarea')){const t=(e.innerText||e.value||'').trim();if(t&&t.length<250&&/(コピー|共有|シェア|アフィリエイト|yahoo\\.jp|報酬|リンク)/.test(t)&&e.offsetParent!==null)out.push(t)}return [...new Set(out)].slice(0,40)}""")
-              print('PROBE2',label,'dialog_texts',texts,flush=True)
-              copy=page.locator('button').filter(has_text=re.compile('コピー|Copy'))
-              print('PROBE2',label,'copy_count',copy.count(),flush=True)
-              for i in range(copy.count()):
-                  try:
-                      if copy.nth(i).is_visible():
-                          copy.nth(i).click(timeout=5000); print('PROBE2',label,'copy_clicked',i,flush=True); break
-                  except Exception as e:
-                      print('PROBE2',label,'copy_exc',i,str(e)[:120],flush=True)
-              page.wait_for_timeout(1200)
-              try: clip=page.evaluate('navigator.clipboard.readText()')
-              except Exception as e: clip=''; print('PROBE2 clip_exc',str(e)[:120],flush=True)
-              print('PROBE2',label,'clipboard is_yahoo_jp',bool(clip and 'yahoo.jp' in clip),'host',urlparse(clip or '').netloc,'clip',clip,flush=True)
           with sync_playwright() as p:
               b=p.chromium.launch(headless=True)
               ctx=b.new_context(locale='ja-JP',permissions=['clipboard-read','clipboard-write'])
-              ex._load_cookies(ctx)
-              page=ctx.new_page()
-              page.goto(url,wait_until='domcontentloaded',timeout=30000); page.wait_for_timeout(3000)
-              share=page.locator('button').filter(has_text=re.compile('シェア|共有|Share'))
-              print('PROBE2 share_count',share.count(),flush=True)
-              for i in range(share.count()):
-                  try: print('PROBE2 share_btn',i,repr(share.nth(i).inner_text()[:100]),share.nth(i).get_attribute('aria-label'),share.nth(i).is_visible(),flush=True)
-                  except Exception as e: print('PROBE2 share_btn_exc',i,str(e)[:120],flush=True)
-              aff=page.get_by_text('アフィリエイトで紹介する',exact=True)
-              print('PROBE2 aff_text_count',aff.count(),flush=True)
-              for i in range(aff.count()):
-                  try: print('PROBE2 aff_el',i,aff.nth(i).evaluate('e=>e.tagName'),aff.nth(i).is_visible(),flush=True)
-                  except Exception as e: print('PROBE2 aff_exc',i,str(e)[:120],flush=True)
-              # variant A: affiliate text
-              try:
-                  aff.first.click(timeout=5000); print('PROBE2 aff_clicked',flush=True)
-                  dialog_and_copy(page,'affiliate_text')
-              except Exception as e:
-                  print('PROBE2 aff_click_exc',type(e).__name__,str(e)[:250],flush=True)
-              # variant B: share nth(1) after reload
-              page.goto(url,wait_until='domcontentloaded',timeout=30000); page.wait_for_timeout(3000)
-              share=page.locator('button').filter(has_text=re.compile('シェア|共有|Share'))
-              if share.count()>1:
-                  try:
-                      share.nth(1).click(timeout=5000); print('PROBE2 share1_clicked',flush=True)
-                      dialog_and_copy(page,'share_nth1')
-                  except Exception as e:
-                      print('PROBE2 share1_exc',type(e).__name__,str(e)[:250],flush=True)
+              ex._load_cookies(ctx); page=ctx.new_page()
+              for h in allhits[:3]:
+                  url=h.get('url')
+                  print('PROBE3 try rate',h.get('affiliateRate'),'url',url,flush=True)
+                  page.goto(url,wait_until='domcontentloaded',timeout=30000); page.wait_for_timeout(3000)
+                  share=page.locator('button').filter(has_text=re.compile('シェア|共有|Share'))
+                  print('PROBE3 share_count',share.count(),flush=True)
+                  clicked=False
+                  for i in range(share.count()):
+                      if share.nth(i).is_visible():
+                          share.nth(i).click(timeout=5000); clicked=True; break
+                  page.wait_for_timeout(4000)
+                  body=page.inner_text('body')
+                  print('PROBE3 clicked',clicked,'no_reward','アフィリエイト報酬なし' in body,'reward_pct',re.findall(r'アフィリエイト報酬[^\n]{0,30}',body)[:3],flush=True)
+                  copy=page.locator('button').filter(has_text=re.compile('コピー|Copy'))
+                  print('PROBE3 copy_count',copy.count(),flush=True)
+                  for i in range(copy.count()):
+                      if copy.nth(i).is_visible():
+                          copy.nth(i).click(timeout=5000); break
+                  page.wait_for_timeout(1000)
+                  try: clip=page.evaluate('navigator.clipboard.readText()')
+                  except Exception: clip=''
+                  print('PROBE3 clipboard is_yahoo_jp',bool(clip and 'yahoo.jp' in clip),'host',urlparse(clip or '').netloc,'clip',clip,flush=True)
+                  if clip and 'yahoo.jp' in clip: break
               b.close()
           PY
-          PYTHONPATH="$PWD" python /tmp/probe.py
+          PYTHONPATH="$PWD" python /tmp/probe3.py
