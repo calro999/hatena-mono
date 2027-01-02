@@ -1,0 +1,55 @@
+name: diag_yahoo_20270102
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  YAHOO_CLIENT_ID: ${{ secrets.YAHOO_CLIENT_ID }}
+  YAHOO_COOKIES_JSON: ${{ secrets.YAHOO_COOKIES_JSON }}
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          pip install requests beautifulsoup4 playwright
+          playwright install --with-deps chromium
+      - name: Yahoo official link unit test
+        run: |
+          cat > /tmp/diag_yahoo.py <<'PY'
+          import os, json, re, requests
+          from yahoo_official_link_20261231 import ensure_yahoo_official_link
+          raw=os.getenv('YAHOO_COOKIES_JSON','')
+          try:
+              data=json.loads(raw) if raw else []
+              cnt=len(data) if isinstance(data,list) else len(data.get('cookies',[])) if isinstance(data,dict) else 0
+          except Exception as e:
+              cnt=-1
+              print('DIAG cookie_parse_exc',type(e).__name__,flush=True)
+          print('DIAG cookie_count',cnt,flush=True)
+          appid=os.getenv('YAHOO_CLIENT_ID','')
+          r=requests.get('https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch',params={'appid':appid,'query':'wireless earphone','results':20},timeout=30)
+          print('DIAG api_status',r.status_code,flush=True)
+          hits=r.json().get('hits') or []
+          hits=sorted([h for h in hits if h.get('url')],key=lambda h:-(h.get('affiliateRate') or 0))
+          print('DIAG hits',len(hits),flush=True)
+          ok=False
+          for i,h in enumerate(hits[:3]):
+              url=h.get('url')
+              print('DIAG try',i,'rate',h.get('affiliateRate'),'url',url,flush=True)
+              html='<div><p>sample</p><a href="'+url+'">Yahoo shopping</a></div>'
+              out=ensure_yahoo_official_link(html)
+              links=re.findall(r'href="(https?://[^"]+)"',out)
+              yj=[u for u in links if 'yahoo.jp' in u]
+              print('DIAG result',i,'has_yahoo_jp',bool(yj),'yahoo_jp_links',yj,'all_links',links,flush=True)
+              if yj:
+                  ok=True
+                  break
+          print('DIAG final_ok',ok,flush=True)
+          PY
+          PYTHONPATH="$PWD" python /tmp/diag_yahoo.py
