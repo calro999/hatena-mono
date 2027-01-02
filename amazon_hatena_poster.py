@@ -101,7 +101,8 @@ def main():
     access_key = os.environ.get("RAKUTEN_ACCESS_KEY", "").strip()
     aff_id = os.environ.get("RAKUTEN_AFFILIATE_ID", "").strip()
     items = []
-    for kw in [search_keywords] + list(__import__("quality_rules").KEYWORD_CATEGORIES.keys()):
+    MAX_KEYWORDS = 5
+    for kw in ([search_keywords] + list(__import__("quality_rules").KEYWORD_CATEGORIES.keys()))[:MAX_KEYWORDS]:
         time.sleep(1.5)
         params = {"applicationId": app_id, "keyword": kw, "hits": 30, "format": "json"}
         if access_key: params["accessKey"] = access_key
@@ -226,9 +227,13 @@ def main():
         return None, None
 
     posted = False
-    for target_item in valid_candidates:
-        print(f"Trying candidate: {target_item['title']} ({target_item['price']})")
+    MAX_CANDIDATES = 10
+    for cand_idx, target_item in enumerate(valid_candidates[:MAX_CANDIDATES], 1):
+        print(f"Trying candidate {cand_idx}/{min(len(valid_candidates), MAX_CANDIDATES)}: {target_item['title']} ({target_item['price']})")
         clean_title = target_item.get("clean_title") or target_item["title"]
+        if not article_gen._extract_model_or_spec(target_item):
+            print(f"[spec-guard] Skipping '{clean_title[:30]}': no model/spec in item data (no fabrication)")
+            continue
         rakuten_url, rakuten_img = target_item.get('rakuten_url'), target_item.get('image_url')
 
         # 画像は楽天から取得した実商品画像を最優先で使用（Unsplashの404画像を回避）
@@ -328,6 +333,31 @@ def main():
         if not passed:
             print(f"Validation FAILED for '{clean_title}'. Trying next candidate. Errors: {val_errors}")
             continue
+
+        # 公開前チェック相当の自己検証（落ちる候補は早期に捨てる）
+        if not test_draft:
+            _cats_s = " ".join(categories or [])
+            if not any(x in (title + _cats_s) for x in ("予約", "トラベル", "旅行", "特集")):
+                from dai_proofread_fix_20261230 import fix_opening, dedupe_faq, article_issues
+                article_content = dedupe_faq(fix_opening(article_content, title))
+                _self_iss = list(article_issues(article_content))
+                _src_s = _re.findall(r'<img[^>]+src="([^"]+)"', article_content, _re.I)
+                if len(set(_src_s)) < 2:
+                    _self_iss.append("distinct_images_less_than_two")
+                if any(x in article_content for x in ("の合計金額", "が届いたあとのサポート", "を置くスペース", "よくある疑問")):
+                    _self_iss.append("faq_generic_or_duplicate")
+                if not _re.search(r"[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}", title):
+                    _self_iss.append("title_no_model_or_spec_seo")
+                _ps_s = _re.findall(r"<p[^>]*>.*?</p>", article_content, _re.S | _re.I)
+                if len(_ps_s) < 5 or "PR" not in _re.sub(r"<[^>]+>", "", _ps_s[3])[:8]:
+                    _self_iss.append("opening3_then_pr_missing")
+                elif not _re.search(r"background\s*:\s*#(?:e60012|c0392b|d32f2f)", _ps_s[4], _re.I):
+                    _self_iss.append("red_cta_not_after_pr")
+                elif not _re.search(r'href="https://(?:yahoo\.jp|hb\.afl\.rakuten)', _ps_s[4]):
+                    _self_iss.append("cta_real_link_missing")
+                if _self_iss:
+                    print(f"[pre-publish-self-check] Skipping '{clean_title[:30]}': {_self_iss}")
+                    continue
 
         print("Validation PASSED!")
         success = hatena_client.post_entry(

@@ -8,7 +8,29 @@ from typing import Dict, Any, Optional, List
 
 class ArticleGenerator:
     def __init__(self, model_id: str = ""):
-        pass
+        self._exhausted_keys = set()
+        self._all_gemini_keys_exhausted = False
+
+    def _extract_model_or_spec(self, product: Dict[str, Any]) -> str:
+        """商品データに実在する型番・数値仕様のみを抽出（捏造禁止）。"""
+        import re as _re
+        src = " ".join([
+            str(product.get("title") or ""),
+            str(product.get("clean_title") or ""),
+            str(product.get("model") or ""),
+            str(product.get("caption") or ""),
+            " ".join(str(x) for x in (product.get("features") or [])),
+        ])
+        m_model = _re.search(r'(?<![A-Za-z0-9])([A-Za-z]{2,}[- ]?[0-9][A-Za-z0-9-]{0,10})\b', src)
+        if m_model:
+            return m_model.group(1).strip()
+        m_spec = _re.search(r'\b([0-9]+(?:[.,][0-9]+)?\s*(?:L|ml|W|mAh|畳|cm|mm|kg|g|時間|分|回|段階|GB|TB|Hz|V|Ah))\b', src, _re.I)
+        if m_spec:
+            return m_spec.group(1).replace(" ", "")
+        m_num = _re.search(r'\b([0-9]{2,4})\b', src)
+        if m_num:
+            return m_num.group(1)
+        return ""
 
     def load_model(self):
         print("ArticleGenerator: Initialized using online free API router (No local models loaded).")
@@ -119,8 +141,15 @@ class ArticleGenerator:
             from quality_rules import title_signature
             if any(title_signature(t) == title_signature(e) for e in existing if e):
                 continue
+            spec_tok = self._extract_model_or_spec(product)
+            if spec_tok and not _re.search(r'[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}', t):
+                t = f"{t}（{spec_tok}）"
             return t[:80]
-        return hooks[seed % len(hooks)][:80]
+        res_t = hooks[seed % len(hooks)][:80]
+        spec_tok = self._extract_model_or_spec(product)
+        if spec_tok and not _re.search(r'[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}', res_t):
+            res_t = f"{res_t}（{spec_tok}）"
+        return res_t[:80]
 
     def generate_review_article(self, product, keyword='', category='', image_url=None, recent_entries=None, fetched_date=None, **kw):
         import html as _html, re as _re
@@ -193,6 +222,7 @@ class ArticleGenerator:
             if getattr(self, "_all_gemini_keys_exhausted", False):
                 break
         if not data or not data.get("conclusion"):
+            print(f"[Fallback] Using deterministic fallback (exhausted_keys={len(self._exhausted_keys)}, all_429={self._all_gemini_keys_exhausted})")
             feat_text = "、".join([str(f) for f in feats[:3]]) if feats else (keyword or cat)
             data = {
                 "title": "", "_fallback": True,
@@ -202,9 +232,9 @@ class ArticleGenerator:
                 "compatibility": "設置場所のサイズと使用環境を事前に測っておくと、届いてから困りません。電源や付属品の有無も合わせて確認しましょう。",
                 "spec_rows": [["カテゴリー", cat], ["価格", price_label], ["特徴", feat_text[:60]]],
                 "faq": [
-                    {"q": f"{cat}の合計金額を安く抑えるコツはありますか？", "a": f"参考価格は{price_label}です。タイミングによって配送料やポイントの付き方の条件が変わるので、おトクな日に合わせて見てみると選びやすいですよ。"},
-                    {"q": f"{cat}が届いたあとのサポートやアフター対応は安心ですか？", "a": "初期不良時の連絡方法やサポート期間はお店ごとに決まっています。念のため注文前に販売ページの案内へサッと目を通しておくと安心です。"},
-                    {"q": f"{cat}を置くスペースで迷ったときはどう見ればいいですか？", "a": "使いたい場所の幅・奥行き・高さを先に測って、本体の寸法と比べておくと「置けなかった…」を防ぎやすいですよ。"},
+                    {"q": f"{title_raw[:20]}（{self._extract_model_or_spec(product) or cat}）の価格と選び方の基準は？", "a": f"参考価格は{price_label}です。普段の使い方や必要なスペックと合っているかを目安に選ぶと納得しやすくなります。"},
+                    {"q": f"{title_raw[:20]}の保証期間やアフター対応はどこで確認できますか？", "a": "初期不良や保証の条件は販売店ごとに案内されています。注文前に販売ページの保証案内へサッと目を通しておくと安心です。"},
+                    {"q": f"{title_raw[:20]}の本体サイズや設置環境で先に確認したい点は？", "a": "使いたい場所の幅・奥行き・高さをあらかじめ測って、本体の寸法と比べておくとサイズ違いを防ぎやすくなります。"},
                 ],
                 "summary": f"画像で気になり、価格に納得でき、性能が自分の使い方に合うなら、{keyword or cat}の有力な候補になります。デメリットも含めて検討してみてください。",
             }
@@ -223,7 +253,10 @@ class ArticleGenerator:
                 out.extend(_flat(x) if isinstance(x, str) and x.strip().startswith("[") else [str(x)])
             return [x for x in out if x and x.strip()]
         if llm_title and not _re.search(r"[0-9,]+円|20\\d\\d[-/年]", llm_title) and len(llm_title) >= 12:
-            product["generated_title"] = llm_title
+            _spec_t = self._extract_model_or_spec(product)
+            if _spec_t and not _re.search(r"[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}", llm_title):
+                llm_title = f"{llm_title}（{_spec_t}）"
+            product["generated_title"] = llm_title[:80]
         def esc(s):
             s=str(s or '');s='。'.join(_flat(s)) if s.strip().startswith('[') else s
             return _html.escape(str(s or ""))
@@ -246,7 +279,12 @@ class ArticleGenerator:
         spec_rows.append(("価格", price_label))
         faq = data.get('faq') or data.get('faqs') or []
         faq = [f for f in faq if isinstance(f, dict) and f.get('q') and f.get('a')]
-        _fb_faq = [{'q': cat + 'のおトクな買い方やポイント面はどう見ればいいですか？', 'a': '参考価格は' + price_label + 'です。タイミングによって配送料やポイントの付き方の条件が変わるので、おトクな日に合わせて見てみると選びやすいですよ。'}, {'q': cat + 'が届いたあとのアフターサポートは安心ですか？', 'a': 'サポート期間や初期不良時の連絡方法はお店ごとに決まっています。念のため注文前に販売ページの案内へサッと目を通しておくと安心です。'}, {'q': cat + 'のサイズ感や使う環境で先に見ておきたい点は？', 'a': '使いたい場所の幅や奥行きを軽く測って、本体の寸法や付属品と比べておくと「思っていたのと違う…」を防ぎやすいですよ。'}]
+        _spec_lbl = self._extract_model_or_spec(product) or (cat or "本体仕様")
+        _fb_faq = [
+            {'q': f'{title_raw[:20]}（{_spec_lbl}）の価格と選び方の基準は？', 'a': f'参考価格は{price_label}です。仕様（{_spec_lbl}）と普段の使用シーンが合っているかを目安に選ぶと失敗しにくくなります。'},
+            {'q': f'{title_raw[:20]}の初期不良や保証条件はどこで確認できますか？', 'a': f'{product.get("shop_name") or "販売店"}のページに記載されている保証期間と対応手順を、注文前に確認しておくと安心です。'},
+            {'q': f'{title_raw[:20]}の設置・保管で事前に見ておきたいポイントは？', 'a': f'使う場所の寸法や収納スペースをあらかじめ測っておき、{_spec_lbl}のサイズ感と照らし合わせて選ぶのがおすすめです。'},
+        ]
         while len(faq) < 3:
             faq.append(_fb_faq[len(faq) % 3])
         def cta(kind="rakuten"):
@@ -254,16 +292,23 @@ class ArticleGenerator:
             _label = "Amazonでも同じ商品を探す" if kind == "amazon" else cta_label
             if not _url:
                 return ""
-            return ('<div style="text-align:center;margin:24px 0;">'
+            return ('<p style="text-align:center;margin:20px 0;">'
                     f'<a href="{esc(_url)}" target="_blank" rel="nofollow sponsored noopener" '
-                    f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></div>')
+                    f'style="display:inline-block;background:#d32f2f;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></p>')
         imgs_list = []
         for _u in (product.get("image_urls") or []) + ([img] if img else []):
             _us = str(_u or "").strip()
             if _us and _us.startswith("http") and _us not in imgs_list:
                 imgs_list.append(_us)
         parts = []
-        # PR表記は記事の一番最後に配置するため先頭には入れない
+        # 冒頭3行（ディスクリプション用・商品名を出さず問題提起）→ 4番目PR → 5番目赤CTA
+        parts.append(f'<p>毎日の{esc(cat or "暮らし")}で「もう少しラクにできたらいいのに」と感じる場面はありませんか。</p>')
+        parts.append('<p>毎日使うものだからこそ、使いやすさと価格のバランスが合わないと小さなストレスが積み重なります。</p>')
+        parts.append(f'<p>そんな悩みをスッキリ整理するために、{esc(price_label)}で選べる注目モデルの仕様と向く人・向かない人をまとめました。</p>')
+        parts.append('<p style="font-size:0.8em;color:#888;">【PR】本記事にはアフィリエイトリンクを含みます。</p>')
+        _r_cta = cta("rakuten")
+        if _r_cta:
+            parts.append(_r_cta)
         if imgs_list:
             parts.append(f'<p style="text-align:center;"><img src="{esc(imgs_list[0])}" alt="{esc(title_raw[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>')
         parts.append(f'<div style="background:#fff8e1;border:2px solid #f0c040;border-radius:8px;padding:16px;margin:16px 0;text-align:center;"><div style="font-weight:bold;">{esc(title_raw[:80])}</div>' + (f'<div style="color:#666;">{esc(brand)}</div>' if brand else "") + f'<div style="font-size:1.6em;font-weight:bold;color:#bf0000;">{esc(price_label)}</div></div>')
@@ -271,7 +316,6 @@ class ArticleGenerator:
         parts.append("<h2>性能・使い勝手：何が嬉しいのか</h2><ul>" + "".join(f"<li>{esc(m)}</li>" for m in merits if m) + "</ul>")
         if len(imgs_list) >= 2:
             parts.append(f'<p style="text-align:center;"><img src="{esc(imgs_list[1])}" alt="{esc(title_raw[:50])} 詳細" style="max-width:100%;height:auto;border-radius:8px;"></p>')
-        parts.append(cta())
         parts.append("<h2>基本情報</h2><table>" + "".join(f"<tr><th>{esc(k)}</th><td>{esc(v)}</td></tr>" for k, v in spec_rows) + "</table>")
         if len(imgs_list) >= 3:
             parts.append(f'<p style="text-align:center;"><img src="{esc(imgs_list[2])}" alt="{esc(title_raw[:50])} 外観" style="max-width:100%;height:auto;border-radius:8px;"></p>')
@@ -312,9 +356,10 @@ class ArticleGenerator:
         if not api_keys:
             return None
 
-        models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash"]
-        all_429 = True
+        models = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
         for key_idx, api_key in enumerate(api_keys, 1):
+            if key_idx in self._exhausted_keys:
+                continue
             key_quota_hit = False
             for model_name in models:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
@@ -340,8 +385,8 @@ class ArticleGenerator:
                         parts = candidate.get("content", {}).get("parts", [])
                         text = "".join(p.get("text", "") for p in parts if p.get("text")).strip()
                         if len(text) > 200:
+                            print(f"Gemini API SUCCESS (key#{key_idx}/{model_name})")
                             return text
-                        all_429 = False
                     else:
                         _err_msg = ""
                         try:
@@ -351,17 +396,16 @@ class ArticleGenerator:
                         _err_msg = re.sub(r"key=[^&\s\"']+", "key=***", _err_msg)
                         print(f"Gemini API (key#{key_idx}/{model_name}) status={resp.status_code}: {_err_msg}")
                         if resp.status_code == 429:
+                            self._exhausted_keys.add(key_idx)
                             key_quota_hit = True
                             break
-                        all_429 = False
                 except Exception as e:
-                    all_429 = False
                     print(f"Gemini API (key#{key_idx}/{model_name}) error: {type(e).__name__}")
             if key_quota_hit and key_idx < len(api_keys):
-                print(f"Gemini API key#{key_idx} hit 429 quota; switching to key#{key_idx + 1}...")
-        if all_429:
+                print(f"Gemini API key#{key_idx} hit 429 quota; remembered and switching to next key...")
+        if len(self._exhausted_keys) >= len(api_keys):
             self._all_gemini_keys_exhausted = True
-            print("Gemini API: all configured keys hit 429 quota; skipping further LLM retries in this run.")
+            print("Gemini API: all configured keys exhausted (429); skipping further LLM calls in this run.")
         return None
 
     def final_review(self, title: str, price: str, content: str, item: Optional[Dict[str, Any]] = None, posted_cache=None) -> bool:
@@ -467,7 +511,7 @@ class ArticleGenerator:
             if q not in seen_q:
                 pairs.append((q, a))
         pairs = pairs[:3]
-        faq_html = "<h2>よくある質問（FAQ）</h2>" + "".join(f"<p>Q. {_html.escape(q if q.endswith(('？', '?')) else q + '？')}</p><p>A. {_html.escape(a if a.endswith('。') else a + '。')}</p>" for q, a in pairs)
+        faq_html = "<h2>よくある質問（FAQ）</h2>" + "".join(f"<h3>Q{i}. {_html.escape(q if q.endswith(('？', '?')) else q + '？')}</h3><p>A{i}. {_html.escape(a if a.endswith('。') else a + '。')}</p>" for i, (q, a) in enumerate(pairs, 1))
         sm = re.search(r"<h2[^>]*>\s*まとめ\s*</h2>", html)
         head, tail = (html[:sm.start()], html[sm.end():]) if sm else (html, "")
         head = re.sub(r"<h2[^>]*>[^<]*(?:よくある質問|FAQ)[^<]*</h2>.*?(?=<h2[^>]*>|$)", "", head, flags=re.S)
@@ -550,9 +594,14 @@ class ArticleGenerator:
             add.append(p)
             cur += len(plain(p))
         mid = (f"<h2>{_html.escape(short)}を買う前に押さえたいこと</h2>" + "".join(add)) if add else ""
-        if not pr_p:
-            pr_p = '<p style="font-size:0.8em;color:#888;margin-top:2em;">【PR】本記事にはアフィリエイトリンクを含みます。</p>'
-        html = body + mid + "<h2>まとめ</h2>" + summary_p + cta + faq_html + pr_p  # PR at very end
+        _head_ps = re.findall(r"<p[^>]*>.*?</p>", body, flags=re.S | re.I)
+        _has_head_pr = len(_head_ps) >= 5 and "PR" in plain(_head_ps[3])[:8]
+        if _has_head_pr:
+            html = body + mid + "<h2>まとめ</h2>" + summary_p + cta + faq_html
+        else:
+            if not pr_p:
+                pr_p = '<p style="font-size:0.8em;color:#888;margin-top:2em;">【PR】本記事にはアフィリエイトリンクを含みます。</p>'
+            html = body + mid + "<h2>まとめ</h2>" + summary_p + cta + faq_html + pr_p
         for a, b in reps:
             html = html.replace(a, b)
         html = re.sub(r"(?<![0-9,])(\d{4,})円", lambda m: f"{int(m.group(1)):,}円", html)
@@ -575,7 +624,11 @@ class ArticleGenerator:
                 img = v.get("imageUrl") if isinstance(v, dict) else str(v)
             if img:
                 html = f'<p style="text-align:center;"><img src="{_html.escape(str(img))}" alt="{_html.escape(short)}" style="max-width:100%;height:auto;"></p>' + html
-        if price and price not in html[:300]:
+        _has_pr_at4 = False
+        _ps0 = re.findall(r"<p[^>]*>.*?</p>", html, flags=re.S | re.I)
+        if len(_ps0) >= 5 and "PR" in re.sub(r"<[^>]+>", "", _ps0[3])[:8]:
+            _has_pr_at4 = True
+        if price and price not in html[:300] and not _has_pr_at4:
             html = f"<p><b>{_html.escape((clean[:25].rsplit(' ', 1)[0] if len(clean) > 25 and ' ' in clean[:25] else clean[:25]))}／参考価格：{price}</b></p>" + html
         # ROOT_FIX_V10: FAQ exactly 3, strip shop-name contamination
         _qp = html.rsplit("<h2>よくある質問（FAQ）</h2>", 1)

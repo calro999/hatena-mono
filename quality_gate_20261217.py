@@ -1527,8 +1527,23 @@ def _d30_fix(t,h):
    if key in seen: return ''
    seen.add(key); return m.group(0)
   h=re.sub(r'<(h[23])[^>]*>(.*?)</\1>',hd,h,flags=re.S)
-  _pre_img_cnt=len(re.findall(r'<img[^>]*>',h,flags=re.I))
-  h=re.sub(r'<img[^>]*(?:coupon|クーポン|sale|セール|%OFF|ポイントアップ)[^>]*>','',h,flags=re.I)
+  _pre_imgs=re.findall(r'<img[^>]*>',h,flags=re.I)
+  _pre_img_cnt=len(_pre_imgs)
+  def _strip_coupon_banner(m):
+   tag=m.group(0)
+   sm=re.search(r'src=["\']([^"\']+)["\']',tag,re.I)
+   src=sm.group(1) if sm else ''
+   # alt属性の商品名ではなくsrc URL自体がクーポン/セールバナーの場合のみ除去対象
+   if re.search(r'(?:coupon|sale|banner|pointup)',src,re.I):
+    return ''
+   return tag
+  h_cand=re.sub(r'<img[^>]*>',_strip_coupon_banner,h,flags=re.I)
+  _post_srcs=[re.search(r'src=["\']([^"\']+)["\']',x,re.I).group(1).split('?')[0] for x in re.findall(r'<img[^>]*>',h_cand,flags=re.I) if re.search(r'src=["\']([^"\']+)["\']',x,re.I)]
+  _pre_srcs=[re.search(r'src=["\']([^"\']+)["\']',x,re.I).group(1).split('?')[0] for x in _pre_imgs if re.search(r'src=["\']([^"\']+)["\']',x,re.I)]
+  if len(set(_post_srcs))<2 and len(set(_pre_srcs))>=2:
+   print(f'[d30][image-trace] candidate={(t or "")[:30]!r} keep_images_to_preserve_2_distinct pre={_pre_img_cnt} post={len(_post_srcs)}')
+  else:
+   h=h_cand
   _post_img_cnt=len(re.findall(r'<img[^>]*>',h,flags=re.I))
   if _pre_img_cnt!=_post_img_cnt: print(f'[d30][image-trace] candidate={(t or "")[:30]!r} coupon_sale_stripped before={_pre_img_cnt} after={_post_img_cnt}')
   h=_d30_tag_amazon(h)
@@ -1608,4 +1623,44 @@ _apply_item_no_yahoo_prev = _yahoo_prev_apply_item
 
 
 def apply_item(*a, **k):
-    return _apply_item_no_yahoo_prev(*a, **k)
+    r = _apply_item_no_yahoo_prev(*a, **k)
+    if not isinstance(r, dict) or not r.get('html'):
+        return r
+    t = str(r.get('title') or '')
+    h = str(r.get('html') or '')
+    src_it = r.get('item') if isinstance(r.get('item'), dict) else (a[0].get('item') if a and isinstance(a[0], dict) and isinstance(a[0].get('item'), dict) else (a[0] if a and isinstance(a[0], dict) else {}))
+    cats_str = str(src_it.get('category') or '')
+    if not any(x in (t + cats_str) for x in ('予約', 'トラベル', '旅行', '特集')):
+        # 1. 型番・仕様がタイトルから抜けていたら商品データの実在値のみ復元（捏造禁止）
+        if not re.search(r'[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}', t):
+            _raw_src = ' '.join([
+                str(src_it.get('title') or ''),
+                str(src_it.get('clean_title') or ''),
+                str(src_it.get('model') or ''),
+                str(src_it.get('caption') or ''),
+            ])
+            _mm = re.search(r'(?<![A-Za-z0-9])([A-Za-z]{2,}[- ]?[0-9][A-Za-z0-9-]{0,10})\b', _raw_src)
+            _ms = re.search(r'\b([0-9]+(?:[.,][0-9]+)?\s*(?:L|ml|W|mAh|畳|cm|mm|kg|g|時間|分|回|段階|GB|TB|Hz|V|Ah))\b', _raw_src, re.I)
+            _tok = _mm.group(1).strip() if _mm else (_ms.group(1).replace(' ', '') if _ms else '')
+            if _tok:
+                t = f"{t}（{_tok}）"
+        # 2. 冒頭3行＋PR(4番目)＋よくある疑問除去
+        try:
+            from dai_proofread_fix_20261230 import fix_opening, dedupe_faq
+            h = dedupe_faq(fix_opening(h, t))
+        except Exception:
+            pass
+        # 3. PR直後（paras[4]）に楽天赤CTAがなければ挿入
+        _ps = re.findall(r'<p[^>]*>.*?</p>', h, flags=re.S | re.I)
+        _plain = lambda x: re.sub(r'<[^>]+>', '', x)
+        if len(_ps) >= 4 and 'PR' in _plain(_ps[3])[:8]:
+            _need_cta = len(_ps) < 5 or not (re.search(r'background\s*:\s*#(?:e60012|c0392b|d32f2f)', _ps[4], re.I) and re.search(r'href="https://hb\.afl\.rakuten', _ps[4]))
+            if _need_cta:
+                _rak = _d30_hrefs(h, r'hb\.afl\.rakuten\.co\.jp')
+                _rurl = _rak[0] if _rak else str(src_it.get('rakuten_url') or src_it.get('url') or '')
+                if _rurl and 'hb.afl.rakuten' in _rurl:
+                    _cta_p = f'<p style="text-align:center;margin:20px 0;"><a href="{_rurl}" target="_blank" rel="nofollow sponsored noopener" style="display:inline-block;background:#d32f2f;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">楽天市場で価格と在庫を見る</a></p>'
+                    h = h.replace(_ps[3], _ps[3] + _cta_p, 1)
+        r['title'] = t
+        r['html'] = h
+    return r
