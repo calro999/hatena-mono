@@ -27,8 +27,8 @@ def _dai_fallback_keyword(current_keyword):
     if current_keyword and current_keyword not in _tried:
         _tried.append(str(current_keyword))
     _next = [k for k in _all if k not in _tried]
-    if not _next or len(_tried) >= 20:
-        print('Error: 全キーワードで候補が不合格でした', flush=True)
+    if not _next or len(_tried) >= 5:
+        print(f'[keyword-limit] Reached MAX_KEYWORDS=5 (tried={len(_tried)}); stopping run.', flush=True)
         _sys.exit(1)
     _env = dict(_os.environ)
     _env['SEARCH_KEYWORDS'] = _next[0]
@@ -335,6 +335,18 @@ def main():
             continue
 
         # 公開前チェック相当の自己検証（落ちる候補は早期に捨てる）
+        _plain_txt_chk = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", article_content or "")).strip()
+        _plain_len_chk = len(_plain_txt_chk)
+        _half_txt_chk = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", (article_content or "")[:max(1, len(article_content or "") // 2)])).strip()
+        _perf_words = ("性能", "使い勝手", "便利", "メリット", "できる", "機能", "快適", "時短", "手間")
+        _half_perf_ok = any(w in _half_txt_chk for w in _perf_words)
+        print(f"[self-check] candidate='{clean_title[:30]}' plain_len={_plain_len_chk} half_perf={_half_perf_ok}")
+        if _plain_len_chk < 2500:
+            print(f"[thin-data-guard] Skipping '{clean_title[:30]}': plain_len={_plain_len_chk} < 2500 (insufficient item data)")
+            continue
+        if not _half_perf_ok:
+            print(f"[self-check] Skipping '{clean_title[:30]}': no performance/usability explanation in first half")
+            continue
         if not test_draft:
             _cats_s = " ".join(categories or [])
             if not any(x in (title + _cats_s) for x in ("予約", "トラベル", "旅行", "特集")):

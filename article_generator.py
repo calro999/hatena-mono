@@ -7,8 +7,15 @@ import urllib.parse
 from typing import Dict, Any, Optional, List
 
 class ArticleGenerator:
+    _CLASS_EXHAUSTED_KEYS = set()
+
     def __init__(self, model_id: str = ""):
-        self._exhausted_keys = set()
+        self._exhausted_keys = set(ArticleGenerator._CLASS_EXHAUSTED_KEYS)
+        _env_ex = os.environ.get("GEMINI_EXHAUSTED_KEYS", "").strip()
+        if _env_ex:
+            for _p in _env_ex.split(","):
+                if _p.strip().isdigit():
+                    self._exhausted_keys.add(int(_p.strip()))
         self._all_gemini_keys_exhausted = False
 
     def _extract_model_or_spec(self, product: Dict[str, Any]) -> str:
@@ -223,20 +230,59 @@ class ArticleGenerator:
                 break
         if not data or not data.get("conclusion"):
             print(f"[Fallback] Using deterministic fallback (exhausted_keys={len(self._exhausted_keys)}, all_429={self._all_gemini_keys_exhausted})")
-            feat_text = "、".join([str(f) for f in feats[:3]]) if feats else (keyword or cat)
+            _spec_tok = self._extract_model_or_spec(product)
+            _shop = str(product.get("shop_name") or product.get("shopName") or "取扱店").strip()
+            _rev_avg = product.get("review_average") or product.get("reviewAverage") or 0
+            _rev_cnt = product.get("review_count") or product.get("reviewCount") or 0
+            _rev_txt = f"（評価★{_rev_avg}／レビュー{_rev_cnt}件）" if _rev_avg and _rev_cnt else ""
+            _cap_clean = _re.sub(r"\s+", " ", str(caption or "")).strip()
+            _cap_sents = [s.strip() for s in _re.split(r"[。！？\n]+", _cap_clean) if len(s.strip()) >= 8]
+            _spec_matches = _re.findall(r"\b[0-9]+(?:[.,][0-9]+)?\s*(?:L|ml|W|mAh|畳|cm|mm|kg|g|時間|分|回|段階|GB|TB|Hz|V|Ah)\b", f"{title_raw} {_cap_clean}", _re.I)
+            _specs_str = "・".join(dict.fromkeys([s.replace(" ", "") for s in _spec_matches])) if _spec_matches else (_spec_tok or cat)
+            feat_list = [str(f).strip() for f in feats if str(f).strip()]
+            f1 = feat_list[0] if len(feat_list) > 0 else (_cap_sents[0] if len(_cap_sents) > 0 else f"{cat}としての基本性能")
+            f2 = feat_list[1] if len(feat_list) > 1 else (_cap_sents[1] if len(_cap_sents) > 1 else f"{_specs_str}の仕様バランス")
+            f3 = feat_list[2] if len(feat_list) > 2 else (_cap_sents[2] if len(_cap_sents) > 2 else f"{price_label}帯での実用性")
+            _cap_detail = "。".join(_cap_sents[:3]) + ("。" if _cap_sents else "")
             data = {
                 "title": "", "_fallback": True,
-                "conclusion": f"{keyword or cat}を探している人、毎日の手間を減らしたい人に向いている一方、設置スペースや使い方の条件が合わない人には向いていない商品です。性能と価格のバランスを見て判断するのがおすすめです。",
-                "merits": [f"{feat_text}という特徴が、毎日の使い勝手をラクにしてくれる", "操作や扱いがシンプルで、初めてでも迷いにくい", "価格に対して性能のバランスが良く、長く使いやすい"],
-                "demerits": ["設置や保管にはある程度のスペースが必要", "細かい好みや条件によっては合わない場合がある"],
-                "compatibility": "設置場所のサイズと使用環境を事前に測っておくと、届いてから困りません。電源や付属品の有無も合わせて確認しましょう。",
-                "spec_rows": [["カテゴリー", cat], ["価格", price_label], ["特徴", feat_text[:60]]],
-                "faq": [
-                    {"q": f"{title_raw[:20]}（{self._extract_model_or_spec(product) or cat}）の価格と選び方の基準は？", "a": f"参考価格は{price_label}です。普段の使い方や必要なスペックと合っているかを目安に選ぶと納得しやすくなります。"},
-                    {"q": f"{title_raw[:20]}の保証期間やアフター対応はどこで確認できますか？", "a": "初期不良や保証の条件は販売店ごとに案内されています。注文前に販売ページの保証案内へサッと目を通しておくと安心です。"},
-                    {"q": f"{title_raw[:20]}の本体サイズや設置環境で先に確認したい点は？", "a": "使いたい場所の幅・奥行き・高さをあらかじめ測って、本体の寸法と比べておくとサイズ違いを防ぎやすくなります。"},
+                "conclusion": (
+                    f"{title_raw[:40]}は、{keyword or cat}の性能や使い勝手を見直して毎日の手間を減らしたい人に向いています。"
+                    f"参考価格は{price_label}{_rev_txt}で、仕様（{_specs_str}）が普段の使い方と合うかが判断の軸になります。"
+                    f"反対に、設置場所や保管スペースに余裕がない場合や、{_specs_str}以外の規格を必須とする用途には向いていません。"
+                    f"商品データの仕様と自分の生活動線が一致するかどうかを基準に選ぶのが失敗しないコツです。"
+                ),
+                "merits": [
+                    f"1つ目の使い勝手・性能ポイントである「{f1}」は、日常の作業負担を軽くしたい場面でメリットを発揮します。{_cap_sents[0] + '。' if len(_cap_sents) > 0 else ''}実際に使うシーンを想定したとき、手間のかかる工程を減らせるかどうかが満足度を大きく左右します。",
+                    f"2つ目のポイントである「{f2}」により、{cat}に求められる安定感や扱いやすさを確保しやすくなります。{_cap_sents[1] + '。' if len(_cap_sents) > 1 else ''}仕様値（{_specs_str}）が用途と噛み合っていれば、毎日のルーティンの中でストレスなく使い続けられます。",
+                    f"3つ目は、{price_label}という価格帯と機能面（{f3}）のバランスです。{_cap_sents[2] + '。' if len(_cap_sents) > 2 else ''}{_shop}で案内されている仕様{_rev_txt}を踏まえると、必要な要素に絞って検討したい人にとって比較しやすい構成になっています。",
                 ],
-                "summary": f"画像で気になり、価格に納得でき、性能が自分の使い方に合うなら、{keyword or cat}の有力な候補になります。デメリットも含めて検討してみてください。",
+                "demerits": [
+                    f"仕様（{_specs_str}）や本体サイズに対して、実際の設置場所・収納スペースが狭いと出し入れが面倒に感じることがあります。購入前に置き場所の寸法を測っておくことが欠かせません。",
+                    f"価格{price_label}に見合うかどうかは使用頻度に左右されます。たまにしか使わない場合や、商品説明（{_cap_detail[:80]}）に書かれた対応条件と合わない場合はオーバースペックになる可能性があります。",
+                ],
+                "compatibility": (
+                    f"導入前には、{title_raw[:35]}の仕様（{_specs_str}）と使用する環境の条件を照らし合わせておくことが大切です。"
+                    f"{_cap_detail}電源・対応規格・付属品・お手入れに必要なスペースまで先に確認しておけば、届いてからのミスマッチを防ぎやすくなります。"
+                    f"また、{_shop}の商品ページに記載された送料や配送日数、初期不良・保証の案内もあわせて確認しておくと安心です。"
+                ),
+                "spec_rows": [
+                    ["カテゴリー", cat],
+                    ["主な仕様", _specs_str],
+                    ["販売ショップ", _shop],
+                    ["参考価格", price_label],
+                    ["特徴", (f"{f1} / {f2}")[:80]],
+                ],
+                "faq": [
+                    {"q": f"{title_raw[:20]}（{_spec_tok or cat}）の価格と選び方の基準は？", "a": f"参考価格は{price_label}{_rev_txt}です。仕様（{_specs_str}）と「{f1[:30]}」の特徴が、普段の使い方や解決したい悩みに合っているかを基準に選ぶと納得しやすくなります。"},
+                    {"q": f"{title_raw[:20]}の保証期間やアフター対応はどこで確認できますか？", "a": f"初期不良や保証の条件は{_shop}の販売ページに案内されています。必要な付属品が同梱されているか、万が一の際の連絡手順がどうなっているかを注文前に確認しておくと安心です。"},
+                    {"q": f"{title_raw[:20]}の本体サイズや設置環境で先に確認したい点は？", "a": f"使いたい場所の幅・奥行き・高さをあらかじめ測って、仕様（{_specs_str}）と照らし合わせておくのが確実です。出し入れやお手入れの動線も含めてイメージしておくと失敗しにくくなります。"},
+                ],
+                "summary": (
+                    f"{title_raw[:35]}は、参考価格{price_label}{_rev_txt}で、{f1[:40]}などの特徴を備えた{cat}です。"
+                    f"メリットだけでなく、設置スペースや使用頻度といった注意点まで納得できたうえで、仕様（{_specs_str}）が暮らしに合うと感じられるなら有力な選択肢になります。"
+                    f"まずは{_shop}のページで最新の在庫や条件をチェックしてみてください。"
+                ),
             }
         llm_title = (data.get("title") or "").strip()
         product["llm_failed"] = bool(data.get("_fallback")) or len(llm_title) < 12
@@ -397,6 +443,8 @@ class ArticleGenerator:
                         print(f"Gemini API (key#{key_idx}/{model_name}) status={resp.status_code}: {_err_msg}")
                         if resp.status_code == 429:
                             self._exhausted_keys.add(key_idx)
+                            ArticleGenerator._CLASS_EXHAUSTED_KEYS.add(key_idx)
+                            os.environ["GEMINI_EXHAUSTED_KEYS"] = ",".join(str(x) for x in sorted(self._exhausted_keys))
                             key_quota_hit = True
                             break
                 except Exception as e:
