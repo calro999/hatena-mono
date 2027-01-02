@@ -19,39 +19,72 @@ jobs:
         run: |
           pip install requests beautifulsoup4 playwright
           playwright install --with-deps chromium
-      - name: Yahoo official link unit test
+      - name: Yahoo official link unit test and probe
         run: |
           cat > /tmp/diag_yahoo.py <<'PY'
-          import os, json, re, requests, inspect
+          import os, json, re, requests
+          from urllib.parse import urlparse
           from yahoo_official_link_20261231 import ensure_yahoo_official_link
-          print('DIAG sig',inspect.signature(ensure_yahoo_official_link),flush=True)
+          from affiliate_browser import AffiliateBrowserExtractor
           raw=os.getenv('YAHOO_COOKIES_JSON','')
-          try:
-              data=json.loads(raw) if raw else []
-              cnt=len(data) if isinstance(data,list) else len(data.get('cookies',[])) if isinstance(data,dict) else 0
-          except Exception as e:
-              cnt=-1
-              print('DIAG cookie_parse_exc',type(e).__name__,flush=True)
+          data=json.loads(raw) if raw else []
+          cnt=len(data) if isinstance(data,list) else len(data.get('cookies',[]))
           print('DIAG cookie_count',cnt,flush=True)
           appid=os.getenv('YAHOO_CLIENT_ID','')
           r=requests.get('https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch',params={'appid':appid,'query':'wireless earphone','results':20},timeout=30)
-          print('DIAG api_status',r.status_code,flush=True)
-          hits=r.json().get('hits') or []
-          hits=sorted([h for h in hits if h.get('url')],key=lambda h:-(h.get('affiliateRate') or 0))
-          print('DIAG hits',len(hits),flush=True)
-          ok=False
-          for i,h in enumerate(hits[:3]):
-              url=h.get('url')
-              title=h.get('name') or 'sample'
-              print('DIAG try',i,'rate',h.get('affiliateRate'),'url',url,'title',title[:80],flush=True)
-              html='<div><p>sample</p><a href="'+url+'">Yahoo shopping</a></div>'
-              out=ensure_yahoo_official_link(title,html)
-              links=re.findall(r'href="(https?://[^"]+)"',out)
-              yj=[u for u in links if 'yahoo.jp' in u]
-              print('DIAG result',i,'has_yahoo_jp',bool(yj),'yahoo_jp_links',yj,'all_links',links,flush=True)
-              if yj:
-                  ok=True
-                  break
-          print('DIAG final_ok',ok,flush=True)
+          hits=sorted([h for h in (r.json().get('hits') or []) if h.get('url')],key=lambda h:-(h.get('affiliateRate') or 0))
+          h=hits[0]; url=h.get('url'); title=h.get('name') or 'sample'
+          print('DIAG try rate',h.get('affiliateRate'),'url',url,flush=True)
+          html='<div><a href="'+url+'">Yahoo shopping</a></div>'
+          out=ensure_yahoo_official_link(title,html)
+          links=re.findall(r'href="(https?://[^"]+)"',out)
+          print('DIAG ensure has_yahoo_jp',any('yahoo.jp' in u for u in links),'links',links,flush=True)
+          # probe: login state + dialog with longer wait
+          ex=AffiliateBrowserExtractor()
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(headless=True)
+              ctx=b.new_context(locale='ja-JP',permissions=['clipboard-read','clipboard-write'])
+              ex._load_cookies(ctx)
+              page=ctx.new_page()
+              for u in ['https://shopping.yahoo.co.jp/','https://affiliate.shopping.yahoo.co.jp/']:
+                  try:
+                      resp=page.goto(u,wait_until='domcontentloaded',timeout=30000)
+                      page.wait_for_timeout(3000)
+                      body=page.inner_text('body')
+                      flags={k:(k in body) for k in ['ログイン','ログアウト','マイページ','アフィリエイト','登録','ようこそ']}
+                      print('PROBE logincheck',u,'status',resp.status if resp else None,'final',page.url[:120],'title',page.title()[:80],'flags',flags,flush=True)
+                  except Exception as e:
+                      print('PROBE logincheck exc',u,type(e).__name__,str(e)[:200],flush=True)
+              page.goto(url,wait_until='domcontentloaded',timeout=30000)
+              page.wait_for_timeout(3000)
+              body=page.inner_text('body')
+              print('PROBE product flags',{k:(k in body) for k in ['ログイン','ログアウト','アフィリエイト','シェア']},'final',page.url[:120],flush=True)
+              share=page.locator('button').filter(has_text=re.compile('シェア|共有|Share'))
+              print('PROBE share_count',share.count(),flush=True)
+              for i in range(share.count()):
+                  try:
+                      if share.nth(i).is_visible():
+                          share.nth(i).click(timeout=5000); print('PROBE share_clicked',i,flush=True); break
+                  except Exception as e:
+                      print('PROBE share_click_exc',i,str(e)[:150],flush=True)
+              page.wait_for_timeout(6000)
+              texts=page.evaluate("""()=>{const out=[];for(const e of document.querySelectorAll('div,span,p,button,a,input,textarea')){const t=(e.innerText||e.value||'').trim();if(t&&t.length<250&&/(コピー|共有|シェア|アフィリエイト|yahoo\\.jp|ログイン|リンク)/.test(t)&&e.offsetParent!==null)out.push(t)}return [...new Set(out)].slice(0,40)}""")
+              print('PROBE dialog_texts',texts,flush=True)
+              copy=page.locator('button').filter(has_text=re.compile('コピー|Copy'))
+              print('PROBE copy_count',copy.count(),flush=True)
+              for i in range(copy.count()):
+                  try:
+                      if copy.nth(i).is_visible():
+                          copy.nth(i).click(timeout=5000); print('PROBE copy_clicked',i,flush=True); break
+                  except Exception as e:
+                      print('PROBE copy_click_exc',i,str(e)[:150],flush=True)
+              page.wait_for_timeout(1500)
+              try:
+                  clip=page.evaluate('navigator.clipboard.readText()')
+              except Exception as e:
+                  clip=''; print('PROBE clip_exc',str(e)[:150],flush=True)
+              print('PROBE clipboard is_yahoo_jp',bool(clip and 'yahoo.jp' in clip),'host',urlparse(clip or '').netloc,'clip',clip,flush=True)
+              b.close()
           PY
           PYTHONPATH="$PWD" python /tmp/diag_yahoo.py
