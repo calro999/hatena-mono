@@ -1527,7 +1527,10 @@ def _d30_fix(t,h):
    if key in seen: return ''
    seen.add(key); return m.group(0)
   h=re.sub(r'<(h[23])[^>]*>(.*?)</\1>',hd,h,flags=re.S)
+  _pre_img_cnt=len(re.findall(r'<img[^>]*>',h,flags=re.I))
   h=re.sub(r'<img[^>]*(?:coupon|クーポン|sale|セール|%OFF|ポイントアップ)[^>]*>','',h,flags=re.I)
+  _post_img_cnt=len(re.findall(r'<img[^>]*>',h,flags=re.I))
+  if _pre_img_cnt!=_post_img_cnt: print(f'[d30][image-trace] candidate={(t or "")[:30]!r} coupon_sale_stripped before={_pre_img_cnt} after={_post_img_cnt}')
   h=_d30_tag_amazon(h)
   rak=_d30_hrefs(h,r'rakuten\.co\.jp'); amz=_d30_hrefs(h,r'amazon\.co\.jp'); yah=_d30_hrefs(h,r'(?:shopping\.yahoo\.co\.jp|store\.shopping\.yahoo)')
   amz_url=amz[0] if amz else ''
@@ -1545,7 +1548,7 @@ def _d30_fix(t,h):
   if 0<len(imgs)<3:
    extra=''.join('<p>'+imgs[-1]+'</p>' for _ in range(3-len(imgs))); faq=re.search(r'<h2[^>]*>[^<]*よくある',h)
    h=(h[:faq.start()]+extra+h[faq.start():]) if faq else h+extra
-  elif not imgs: print('[d30][warn] image missing; not fabricating an image URL')
+  elif not imgs: print(f'[d30][warn] image missing; not fabricating an image URL candidate={(t or "")[:30]!r} pre_coupon={_pre_img_cnt} post_coupon={_post_img_cnt}')
   if '<table' not in h and (rak or amz_url):
    pm=re.search(r'([\d,]{3,})\s*円',re.sub(r'<[^>]+>',' ',h)); rp=(pm.group(1)+'円（参考）') if pm else 'リンク先で確認'; rows=''
    if rak: rows+='<tr><td>楽天市場</td><td>'+rp+'</td><td>'+_d30_btn(rak[0],'楽天市場で見る','#d32f2f')+'</td></tr>'
@@ -1564,7 +1567,7 @@ def apply_item(it):
  return r
 def check(t,h,cats=None,item=None):
  e=list(_d30_prev_check(t,h,cats,item) or []); h=h or ''
- if not _d30_hrefs(h,r'(?:shopping\.yahoo\.co\.jp|store\.shopping\.yahoo)'): e.append('yahoo_link_missing_official_url_required')
+ # 公開フローではYahoo必須にしない（楽天＆Amazonのみ、Yahooは下書きのみ）
  amz=_d30_hrefs(h,r'amazon\.co\.jp')
  if any('tag=mattan0290c-22' not in u for u in amz): e.append('amazon_tag_missing')
  if len(_d30_hrefs(h,r'rakuten\.co\.jp'))<3 or len(amz)<3: e.append('cta_places_lt3')

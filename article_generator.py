@@ -178,6 +178,8 @@ class ArticleGenerator:
     JSONキー: title, conclusion, merits, demerits, compatibility, spec_rows, faq, summary"""
         data = {}
         for gen in [self._generate_with_gemini]*3:
+            if getattr(self, "_all_gemini_keys_exhausted", False):
+                break
             try:
                 text = gen(prompt)
                 if text:
@@ -187,7 +189,9 @@ class ArticleGenerator:
                     if data and data.get("conclusion"):
                         break
             except Exception as e:
-                print(f"LLM error: {e}")
+                print(f"LLM error: {type(e).__name__}")
+            if getattr(self, "_all_gemini_keys_exhausted", False):
+                break
         if not data or not data.get("conclusion"):
             feat_text = "、".join([str(f) for f in feats[:3]]) if feats else (keyword or cat)
             data = {
@@ -253,15 +257,24 @@ class ArticleGenerator:
             return ('<div style="text-align:center;margin:24px 0;">'
                     f'<a href="{esc(_url)}" target="_blank" rel="nofollow sponsored noopener" '
                     f'style="display:inline-block;background:#bf0000;color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;">{_label}</a></div>')
+        imgs_list = []
+        for _u in (product.get("image_urls") or []) + ([img] if img else []):
+            _us = str(_u or "").strip()
+            if _us and _us.startswith("http") and _us not in imgs_list:
+                imgs_list.append(_us)
         parts = []
         # PR表記は記事の一番最後に配置するため先頭には入れない
-        if img:
-            parts.append(f'<p style="text-align:center;"><img src="{esc(img)}" alt="{esc(title_raw[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>')
+        if imgs_list:
+            parts.append(f'<p style="text-align:center;"><img src="{esc(imgs_list[0])}" alt="{esc(title_raw[:60])}" style="max-width:100%;height:auto;border-radius:8px;"></p>')
         parts.append(f'<div style="background:#fff8e1;border:2px solid #f0c040;border-radius:8px;padding:16px;margin:16px 0;text-align:center;"><div style="font-weight:bold;">{esc(title_raw[:80])}</div>' + (f'<div style="color:#666;">{esc(brand)}</div>' if brand else "") + f'<div style="font-size:1.6em;font-weight:bold;color:#bf0000;">{esc(price_label)}</div></div>')
         parts.append(f"<h2>結論：向いている人・向いていない人</h2><p>{esc(data.get('conclusion'))}</p>")
         parts.append("<h2>性能・使い勝手：何が嬉しいのか</h2><ul>" + "".join(f"<li>{esc(m)}</li>" for m in merits if m) + "</ul>")
+        if len(imgs_list) >= 2:
+            parts.append(f'<p style="text-align:center;"><img src="{esc(imgs_list[1])}" alt="{esc(title_raw[:50])} 詳細" style="max-width:100%;height:auto;border-radius:8px;"></p>')
         parts.append(cta())
         parts.append("<h2>基本情報</h2><table>" + "".join(f"<tr><th>{esc(k)}</th><td>{esc(v)}</td></tr>" for k, v in spec_rows) + "</table>")
+        if len(imgs_list) >= 3:
+            parts.append(f'<p style="text-align:center;"><img src="{esc(imgs_list[2])}" alt="{esc(title_raw[:50])} 外観" style="max-width:100%;height:auto;border-radius:8px;"></p>')
         parts.append("<h2>デメリット・注意点</h2><ul>" + "".join(f"<li>{esc(d)}</li>" for d in demerits if d) + "</ul>")
         if data.get("compatibility"):
             parts.append(f"<p>{esc(data.get('compatibility'))}</p>")
@@ -285,6 +298,8 @@ class ArticleGenerator:
         return (len(errors) == 0, errors)
 
     def _generate_with_gemini(self, prompt: str) -> Optional[str]:
+        if getattr(self, "_all_gemini_keys_exhausted", False):
+            return None
         api_keys = []
         for _env_name in ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4", "GEMINI_API_KEYS"]:
             _val = os.environ.get(_env_name, "").strip()
@@ -298,6 +313,7 @@ class ArticleGenerator:
             return None
 
         models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash"]
+        all_429 = True
         for key_idx, api_key in enumerate(api_keys, 1):
             key_quota_hit = False
             for model_name in models:
@@ -325,15 +341,27 @@ class ArticleGenerator:
                         text = "".join(p.get("text", "") for p in parts if p.get("text")).strip()
                         if len(text) > 200:
                             return text
+                        all_429 = False
                     else:
-                        print(f"Gemini API (key#{key_idx}/{model_name}) returned status {resp.status_code}: {resp.text[:100]}")
+                        _err_msg = ""
+                        try:
+                            _err_msg = str(resp.json().get("error", {}).get("message", ""))[:80]
+                        except Exception:
+                            _err_msg = f"HTTP {resp.status_code}"
+                        _err_msg = re.sub(r"key=[^&\s\"']+", "key=***", _err_msg)
+                        print(f"Gemini API (key#{key_idx}/{model_name}) status={resp.status_code}: {_err_msg}")
                         if resp.status_code == 429:
                             key_quota_hit = True
                             break
+                        all_429 = False
                 except Exception as e:
-                    print(f"Gemini API (key#{key_idx}/{model_name}) error: {e}")
+                    all_429 = False
+                    print(f"Gemini API (key#{key_idx}/{model_name}) error: {type(e).__name__}")
             if key_quota_hit and key_idx < len(api_keys):
                 print(f"Gemini API key#{key_idx} hit 429 quota; switching to key#{key_idx + 1}...")
+        if all_429:
+            self._all_gemini_keys_exhausted = True
+            print("Gemini API: all configured keys hit 429 quota; skipping further LLM retries in this run.")
         return None
 
     def final_review(self, title: str, price: str, content: str, item: Optional[Dict[str, Any]] = None, posted_cache=None) -> bool:

@@ -352,30 +352,31 @@ def _qg_orig_post(self, title, content, is_draft=False, categories=None, **kw):
 # FAQ product-specific x3, distinct images >=2. Block instead of publishing defects.
 _pr_prev_post = HatenaAPI.post_entry
 def _pr_post(self, title, content=None, is_draft=False, categories=None, html_content=None, **kw):
-    content = html_content if content is None else content;     import re as _r
+    content = html_content if content is None else content
+    import re as _r
     _cats = ' '.join(categories or [])
-    if any(x in (title + _cats) for x in ('予約','トラベル','旅行','特集')):
+    if is_draft or any(x in (title + _cats) for x in ('予約','トラベル','旅行','特集')):
         return _pr_prev_post(self, title, content, is_draft=is_draft, categories=categories, **kw)
-        from dai_proofread_fix_20261230 import fix_opening, dedupe_faq, article_issues
-        content = dedupe_faq(fix_opening(content, title))
-        _iss = list(article_issues(content))
-        _src = _r.findall(r'<img[^>]+src="([^"]+)"', content, _r.I)
-        if len(set(_src)) < 2:
-            _iss.append('distinct_images_less_than_two')
-        if any(x in content for x in ('の合計金額','が届いたあとのサポート','を置くスペース','よくある疑問')):
-            _iss.append('faq_generic_or_duplicate')
-        if not _r.search(r'[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}', title):
-            _iss.append('title_no_model_or_spec_seo')
-        _paras = _r.findall(r'<p[^>]*>.*?</p>', content, _r.S | _r.I)
-        _plain = lambda x: _r.sub(r'<[^>]+>', '', x)
-        if len(_paras) < 5 or 'PR' not in _plain(_paras[3])[:8]:
-            _iss.append('opening3_then_pr_missing')
-        elif not _r.search(r'background\s*:\s*#(?:e60012|c0392b|d32f2f)', _paras[4], _r.I):
-            _iss.append('red_cta_not_after_pr')
-        elif not _r.search(r'href="https://(?:yahoo\.jp|hb\.afl\.rakuten)', _paras[4]):
-            _iss.append('cta_real_link_missing')
-        if _iss:
-            print('[proofread20270101] publish blocked:', _iss)
-            return False
-        return _pr_prev_post(self, title, content, is_draft=is_draft, categories=categories, **kw)
+    from dai_proofread_fix_20261230 import fix_opening, dedupe_faq, article_issues
+    content = dedupe_faq(fix_opening(content, title))
+    _iss = list(article_issues(content))
+    _src = _r.findall(r'<img[^>]+src="([^"]+)"', content, _r.I)
+    if len(set(_src)) < 2:
+        _iss.append('distinct_images_less_than_two')
+    if any(x in content for x in ('の合計金額','が届いたあとのサポート','を置くスペース','よくある疑問')):
+        _iss.append('faq_generic_or_duplicate')
+    if not _r.search(r'[A-Za-z]{2,}[- ]?[0-9]|[0-9]{2,}', title):
+        _iss.append('title_no_model_or_spec_seo')
+    _paras = _r.findall(r'<p[^>]*>.*?</p>', content, _r.S | _r.I)
+    _plain = lambda x: _r.sub(r'<[^>]+>', '', x)
+    if len(_paras) < 5 or 'PR' not in _plain(_paras[3])[:8]:
+        _iss.append('opening3_then_pr_missing')
+    elif not _r.search(r'background\s*:\s*#(?:e60012|c0392b|d32f2f)', _paras[4], _r.I):
+        _iss.append('red_cta_not_after_pr')
+    elif not _r.search(r'href="https://(?:yahoo\.jp|hb\.afl\.rakuten)', _paras[4]):
+        _iss.append('cta_real_link_missing')
+    if _iss:
+        print('[proofread20270101] publish blocked:', _iss)
+        return False
+    return _pr_prev_post(self, title, content, is_draft=is_draft, categories=categories, **kw)
 HatenaAPI.post_entry = _pr_post

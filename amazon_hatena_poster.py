@@ -118,14 +118,18 @@ def main():
                     price_val = it.get("itemPrice", 0)
                     r_url = it.get("affiliateUrl") or it.get("itemUrl", "")
                     imgs = it.get("mediumImageUrls") or it.get("smallImageUrls") or []
-                    r_img = ""
+                    r_imgs = []
                     if imgs and isinstance(imgs, list):
-                        first = imgs[0]
-                        raw_img = first.get("imageUrl", "") if isinstance(first, dict) else str(first)
-                        r_img = raw_img.split("?")[0] if raw_img else ""
+                        for entry in imgs:
+                            raw_img = entry.get("imageUrl", "") if isinstance(entry, dict) else str(entry)
+                            clean_img = raw_img.split("?")[0].strip() if raw_img else ""
+                            if clean_img and clean_img.startswith("http") and clean_img not in r_imgs:
+                                r_imgs.append(clean_img)
+                    r_img = r_imgs[0] if r_imgs else ""
                     if not (name and r_url):
                         continue
-                    if not price_val or price_val <= 0 or not r_img:
+                    if not price_val or price_val <= 0 or len(r_imgs) < 2:
+                        print(f"[image-guard] Skipping '{name[:30]}': distinct images={len(r_imgs)} < 2")
                         continue
                     if  it.get("itemCode","") in open("posted_cache.txt").read(): # :review threshold removed 2026-12-15
                         continue
@@ -144,6 +148,7 @@ def main():
                             "url": r_url,
                             "rakuten_url": r_url,
                             "image_url": r_img,
+                            "image_urls": r_imgs[:3],
                             "category": __import__("quality_rules").category_for_keyword(kw), "keyword": kw, "cta_mode": ("amazon" if slot == "amazon_search_sub" else "rakuten"), "review_count": it.get("reviewCount", 0), "review_average": it.get("reviewAverage", 0),
                             "features": [(it.get("itemCaption") or "")[:120], f"レビュー{it.get('reviewCount',0)}件・評価{it.get('reviewAverage',0)}"],
                         })
@@ -265,6 +270,9 @@ def main():
         target_item['existing_titles'] = recent_titles
         title = article_gen.generate_title(target_item, existing_titles=recent_titles)
         article_content = article_gen.generate_review_article(target_item, image_url=rakuten_img, recent_entries=recent_entries, fetched_date=fetched_date)
+        import re as _re_img
+        _gen_imgs = [u.split("?")[0] for u in _re_img.findall(r'<img[^>]+src=["\']([^"\']+)["\']', article_content or "", _re_img.I)]
+        print(f"[image-trace] candidate='{clean_title[:30]}' after_gen_imgs={len(_gen_imgs)} distinct={len(set(_gen_imgs))}")
         if target_item.get('generated_title'):
             title = target_item['generated_title']
     
@@ -281,6 +289,8 @@ def main():
             item=target_item,
             categories=categories, existing_titles=recent_titles,
         )
+        _gate_imgs = [u.split("?")[0] for u in _re.findall(r'<img[^>]+src=["\']([^"\']+)["\']', article_content or "", _re.I)]
+        print(f"[image-trace] candidate='{clean_title[:30]}' after_gate_imgs={len(_gate_imgs)} distinct={len(set(_gate_imgs))} passed={passed}")
         _repair_try = 0
         while (not passed) and _repair_try < 8 and any('タイトル' in str(_e) for _e in (val_errors or [])):
             _noun = str(target_item.get('keyword') or target_item.get('category') or '暮らしのアイテム').split('・')[0].split('/')[0].strip() or '暮らしのアイテム'

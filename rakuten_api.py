@@ -195,24 +195,24 @@ class RakutenAPI:
                     if not item_data:
                         continue
 
-                    # 商品画像URLの取得（700x700の高解像度版に変換）
-                    image_url = ""
-                    medium_images = item_data.get("mediumImageUrls", [])
-                    if medium_images and isinstance(medium_images, list) and len(medium_images) > 0:
-                        raw_img = medium_images[0].get("imageUrl", "") if isinstance(medium_images[0], dict) else str(medium_images[0])
-                        # 楽天サムネイルクエリを高解像度700x700に変換
-                        if "_ex=" in raw_img:
-                            image_url = re.sub(r'_ex=\d+x\d+', '_ex=700x700', raw_img)
-                        else:
-                            image_url = raw_img
-                    elif item_data.get("smallImageUrls"):
-                        small_images = item_data.get("smallImageUrls", [])
-                        if small_images and isinstance(small_images, list) and len(small_images) > 0:
-                            raw_img = small_images[0].get("imageUrl", "") if isinstance(small_images[0], dict) else str(small_images[0])
-                            if "_ex=" in raw_img:
-                                image_url = re.sub(r'_ex=\d+x\d+', '_ex=700x700', raw_img)
-                            else:
-                                image_url = raw_img
+                    # 商品画像URLの取得（700x700の高解像度版に変換して複数保持）
+                    image_urls = []
+                    for src_key in ("mediumImageUrls", "smallImageUrls"):
+                        raw_list = item_data.get(src_key, [])
+                        if isinstance(raw_list, list):
+                            for entry in raw_list:
+                                raw_img = entry.get("imageUrl", "") if isinstance(entry, dict) else str(entry)
+                                if not raw_img:
+                                    continue
+                                if "_ex=" in raw_img:
+                                    cand_img = re.sub(r'_ex=\d+x\d+', '_ex=700x700', raw_img)
+                                else:
+                                    cand_img = raw_img
+                                if cand_img not in image_urls:
+                                    image_urls.append(cand_img)
+                        if image_urls:
+                            break
+                    image_url = image_urls[0] if image_urls else ""
 
                     item_name = item_data.get("itemName", "")
                     clean_name = clean_product_title(item_name)
@@ -241,6 +241,7 @@ class RakutenAPI:
                         "itemCode": item_code,
                         "price": f"￥{item_price:,}" if isinstance(item_price, int) else f"￥{item_price}",
                         "image_url": image_url,
+                        "image_urls": image_urls[:3],
                         "url": affiliate_url,
                         "features": features,
                         "caption": item_caption[:300],
